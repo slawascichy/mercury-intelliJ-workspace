@@ -94,6 +94,22 @@ Wykresy używają wolumenów NFS (sekcja `nfsVolumes`, nazwy PV stałe, więc je
 
 Klaster autora (2026-11-21, Kubernetes 1.30, containerd 2.2): master 4 vCPU / 3,4 GiB, `k8s-worker1` i `k8s-worker2` po 4 vCPU / 7,2 GiB, `k8s-worker3` 4 vCPU / 7,2 GiB, `k8s-worker4-ai` 16 vCPU / 15 GiB; NFS na masterze (`/srv/nfs/kubedata`, dysk 196 GB; dysk systemowy 62 GB). Wykres jednowęzłowy sprawdzono 2026-11-12, trzywęzłowy 2026-11-21 (3.0.4.33, kopia i odtwarzanie indeksu pod obciążeniem, restart serwera). Instrukcja dla użytkowników (wymagania, kroki instalacji, `containerd-nexus.sh` dla rejestru po HTTP, `kubeadm token create --print-join-command`, klaster trzech węzłów) jest na stronie `Kubernetes_installation` serwisu hgdb.org (EN, PL).
 
+## Kopiowanie indeksu Lucene między węzłami (zadanie 257)
+
+Kompozycje dwu- i trzywęzłowa oraz chart `mercury-three-node-cluster` mają **wspólny wolumen `mercury-lucene-backup`**
+(jeden dla wszystkich węzłów, montowany w każdym na `/opt/mercury-3.0/lucene/backup`; w chartze `nfsVolumes.mercury.luceneBackup`,
+PV i PVC `mercurythreenode-mercury-lucene-backup`). Skrypt `bin/copy-lucene-index.sh` (`--mode kubectl` albo `--mode docker`)
+wykonuje w kontenerze węzła źródłowego `mercury-cmd.sh index-backup --node <źródło>`, odczytuje identyfikator kopii i na każdym
+węźle docelowym `index-restore --node <cel> --backup-id <id>`. Indeks buduje się więc raz (np. `generate-lucene Case` na jednym
+węźle), a pozostałe węzły dostają go bez zatrzymywania.
+
+`docker-init-config/bin/mercury-server.sh` generuje przy starcie wpisy `mercury.cmd.rest.*` w `commandLine.properties` (adres
+lokalnego węzła, adresy `http://mercury-node<N>:8080/mercury-ws-app` dla N = 1..`HGDB_NODES`, węzeł `HGDB_NODE`, klient OAuth z
+`mercury.cmis.security.oauthClientId` i `oauthClientSecret` z `mercury.properties`). Opisy: README kompozycji i
+`Kubernetes_installation.mdx` (docusaurus, en i pl). **Stan 2026-11-26:** chart renderuje się (`helm template`), składnia skryptów
+sprawdzona (`bash -n`), strony MDX przechodzą walidację; odtwarzanie z kopii zrobionej przez inny węzeł nie było jeszcze
+sprawdzone na klastrze (kod nie wiąże kopii z węzłem, ale `LuceneBackupClusterTest` obejmuje tylko ten sam węzeł).
+
 ## PostgreSQL 17 i migracja danych
 
 Wsparcie PostgreSQL 14 kończy się 2026-11-12, więc od wydania 3.0.4.20 obraz bazy jest oparty na
