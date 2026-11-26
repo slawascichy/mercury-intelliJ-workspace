@@ -2,7 +2,7 @@
 # Ściezka wydania, aktualne wersje
 ####################
 - sccommon: 2.0.0.5 zrobione
-- poi-toolkit: 4.1.0.10 zrobione, zip w mercyry-docker
+- poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
 - mercury-lib: wydanie 3.0.4.28 zrobione
 - mercury: wydanie lokalne 3.0.4.45 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.28.45 zrobione
@@ -68,14 +68,14 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.40"
+export TAG_VERSION="3.1.4.21"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-96
+export BRANCH_VERSION=hgdb-191
 git push origin ${BRANCH_VERSION}
 ```
 
