@@ -1,0 +1,22 @@
+klienci;panel;p50_b;p50_c;p95_b;p95_c
+1;P1 miesiąc FSO 365d;23;24;27;33
+1;P2 dzień FSO 30d;23;21;30;29
+1;P3 miasto adresów 365d;41;42;78;82
+1;P4 suma ceny FSO 7d;25;26;32;38
+1;P5 tabela Poznań+Rfs;24;27;39;40
+1;P6 tabela Leszno+Vrf;24;24;36;38
+1;PULPIT;167;166;241;253
+4;P1 miesiąc FSO 365d;27;29;41;47
+4;P2 dzień FSO 30d;27;30;40;50
+4;P3 miasto adresów 365d;46;47;59;67
+4;P4 suma ceny FSO 7d;31;29;42;53
+4;P5 tabela Poznań+Rfs;34;38;51;66
+4;P6 tabela Leszno+Vrf;31;37;47;66
+4;PULPIT;197;218;264;317
+8;P1 miesiąc FSO 365d;38;40;47;55
+8;P2 dzień FSO 30d;38;40;47;53
+8;P3 miasto adresów 365d;54;60;64;77
+8;P4 suma ceny FSO 7d;38;41;49;57
+8;P5 tabela Poznań+Rfs;48;52;61;64
+8;P6 tabela Leszno+Vrf;49;53;61;72
+8;PULPIT;260;287;310;380

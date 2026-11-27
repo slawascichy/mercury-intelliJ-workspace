@@ -1,0 +1,41 @@
+zapytanie (bez wartosci);status;trafienia;rootFirst_ms_b;rootFirst_ms_c;childFirst_ms_b;childFirst_ms_c;najlepszy_plan_ms_b;najlepszy_plan_ms_c
+01 FsmAgreement.serviceList.technology;OK;18;140;142;31;29;31;29
+02 FsmAgreement.serviceList.mainServiceCode;OK;16;104;96;23;26;23;26
+03 FsmAgreement.serviceList.technologyId;OK;86;104;99;28;31;28;31
+04 FsmAgreement.serviceList.technologyId;OK;219;120;143;43;41;43;41
+05 FsmAgreement.serviceList.mainServiceCode;OK;432;135;130;66;58;66;58
+06 FsmAgreement.serviceList.technologyId;OK;535;166;183;93;92;93;92
+07 FsmAgreement.serviceList.technologyId;OK;2405;405;399;278;222;278;222
+08 FsmAgreement.serviceList.technologyId + root;OK;1359;292;275;249;239;249;239
+09 FsmAgreement.serviceList.technologyId + root;OK;465;203;221;237;200;203;200
+10 FsmAgreement.serviceList.technologyId + root;OK;129;233;318;237;202;233;202
+11 FsmAgreement.serviceList.technologyId + root;OK;10;43;58;217;183;43;58
+12 FsmAgreement.serviceList.technology + root;OK;0;21;20;135;105;21;20
+13 SlmAddress.appMobileDetails.status;OK;7;72;67;19;17;19;17
+14 SlmAddress.appMobileDetails.absentCounter;OK;37;89;69;21;21;21;21
+15 SlmAddress.appMobileDetails.status;OK;136;72;75;23;21;23;21
+16 SlmAddress.appMobileDetails.absentCounter;OK;163;82;75;29;26;29;26
+17 SlmAddress.appMobileDetails.status;OK;1171;92;89;46;44;46;44
+18 FSMServiceOrder.agreementList.isBuffered;OK;1103;86;97;59;57;59;57
+19 FSMServiceOrder.address.state;OK;1112;88;88;81;69;81;69
+20 FSMServiceOrder.address.state + root;OK;521;78;80;81;64;78;64
+21 FSMServiceOrder.agreementList.isBuffered + root;OK;74;29;33;46;44;29;33
+22 SlmAddress.appMobileDetails.status + root;OK;0;22;19;36;27;22;19
+23 FSMServiceOrder.agreementList.isBuffered + root;ERROR;;;;;;;
+24 FSMServiceOrder.address.state + root;ERROR;;;;;;;
+25 FSMServiceOrder.businessNetworkAreaList.technologyName;OK;7;43;41;16;16;16;16
+26 FSMServiceOrder.extendedDetails.socketCount;OK;17;43;43;17;16;17;16
+27 FSMServiceOrder.extendedDetails.isDocumentToSignActivity;OK;65;43;39;19;19;19;19
+28 FSMServiceOrder.businessNetworkAreaList.technologyName;OK;156;48;45;23;23;23;23
+29 FSMServiceOrder.businessNetworkAreaList.technologyName;OK;623;59;59;46;39;46;39
+30 FSMServiceOrder.address.city;OK;569;76;69;65;52;65;52
+31 FSMServiceOrderExtendedDetails.activityList.isCompletedFilled;OK;394;69;67;52;44;52;44
+32 FSMServiceOrder.agreementList.isBuffered + root;OK;542;122;140;60;54;60;54
+33 FSMServiceOrderExtendedDetails.activityList.isCompletedFilled + root;OK;47;41;47;41;38;41;38
+34 SLMAddressGroupDSB.addressGroupList.emptyNest + root;OK;0;16;16;25;28;16;16
+35 FSMServiceOrder.address.city + root;ERROR;;;;;;;
+36 FSMServiceOrder.agreementList.isBuffered + root;OK;0;15;17;41;39;15;17
+37 FSMServiceOrder.client.type;OK;6;40;38;15;15;15;15
+38 FSMServiceOrder.address.city;OK;5;39;38;16;15;16;15
+39 FSMServiceOrder.businessNetworkAreaList.technologyId;OK;67;48;39;22;20;22;20
+40 FSMServiceOrder.extendedDetails.isDocumentToSignActivity;OK;93;44;42;20;20;20;20
