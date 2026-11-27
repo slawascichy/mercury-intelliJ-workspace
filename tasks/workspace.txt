@@ -3,12 +3,12 @@
 ####################
 - sccommon: 2.0.0.5 zrobione
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
-- mercury-lib: wydanie 3.0.4.28 zrobione
-- mercury: wydanie lokalne 3.0.4.47 zrobione
+- mercury-lib: wydanie 3.0.4.29 zrobione
+- mercury: wydanie lokalne 3.0.4.49 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.28.45 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.23 zrobione
+- mercury-cmd: wydanie lokalne 3.1.4.24 zrobione
 - zmiany dla powyższych modułów zatwierdzone
-Spróbuj przebudowac obrazy z nowymi build'ami i je wypchnij do nexus
+Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
 
 ####################
