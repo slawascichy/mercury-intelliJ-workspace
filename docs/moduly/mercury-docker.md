@@ -20,7 +20,7 @@ w przestrzeni `ibpm/`. Obrazy robocze trafiają do Nexusa (`nexus.scisoftware.lo
 | `mercury-lb` | `ibpm/mercury-lb:mercury-hgdb-3.0` | AlmaLinux 9 | Nginx jako reverse proxy i load balancer węzłów klastra. Zawiera centrum certyfikatów. |
 | `postgresql` | `ibpm/postgres:mercury-hgdb-3.0` | `postgres:17.11` | Baza danych serwera i ActiveMQ. Od wydania 3.0.4.20 PostgreSQL 17 (wcześniej 14.24), wersję ustawia `ARG POSTGRES_VERSION`. Poprzednią wersję zachowuje tag `mercury-hgdb-3.0-pg14`. |
 | `activemq` | `ibpm/activemq:mercury-hgdb-3.0-5.19.12` | Eclipse Temurin 17 (UBI 9) | Broker JMS do komunikacji między węzłami (ActiveMQ 5.19.12). Opcjonalny `jetty.xml` przez ConfigMap `activemq.jettyConfigMap` w chartach. |
-| `ehcache` | `ibpm/ehcache:mercury-hgdb-3.0-3.10.8` | Eclipse Temurin 17 (UBI 9) | Serwer Ehcache Clustered (kit 3.10.8, Terracotta 5.9.5). Konfigurację wybierają zmienne `HGDB_NODE` (`node1`–`node3`) i `HGDB_NODES` (1–3). |
+| `ehcache` | `ibpm/ehcache:mercury-hgdb-3.0-3.10.8` | Eclipse Temurin 17 (UBI 9) | Serwer Ehcache Clustered (kit 3.10.8, Terracotta 5.9.5). Konfigurację wybierają zmienne `HGDB_NODE` (`node1`–`node3`) i `HGDB_NODES` (liczba serwerów Terracotta, 1–3; to nie liczba węzłów Mercury). |
 | `openldap` | `ibpm/openldap:mercury-hgdb-3.0` | – | Katalog użytkowników. |
 | `poi-server` | `ibpm/poi-server:mercury-hgdb-3.0` | Eclipse Temurin 17 (UBI 9) | Iron – POI Excel Server: import i eksport danych w formacie xlsx. Węzeł wybiera zmienna `HGDB_NODE`. |
 
@@ -30,7 +30,7 @@ w przestrzeni `ibpm/`. Obrazy robocze trafiają do Nexusa (`nexus.scisoftware.lo
 |---|---|---|
 | `mercury-single-node` | 1 | `mercury` (LB), `postgres-db`, `activemq`, `openldap`, `ehcache-node1`, `poi-server-node1`, `mercury-node1` |
 | `mercury-two-node-cluster` | 2 | jak wyżej, z `ehcache-`, `poi-server-` i `mercury-node1..2` |
-| `mercury-three-node-cluster` | 3 | jak wyżej, z `ehcache-`, `poi-server-` i `mercury-node1..3` |
+| `mercury-three-node-cluster` | 3 | jak wyżej, z `poi-server-` i `mercury-node1..3` oraz dwoma serwerami `ehcache-node1..2` (aktywny i pasywny, `EHCACHE_SERVERS=2`) |
 
 Każdy węzeł ma własne wolumeny `mercury-upload-N` i `mercury-lucene-N` (indeksy Lucene).
 Katalogi `activemq` i `poi-server` mają też własne, pomocnicze kompozycje do uruchomienia

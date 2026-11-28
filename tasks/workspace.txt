@@ -7,7 +7,7 @@
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT)
 - mercury: wydanie lokalne 3.0.4.54 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.28.45 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.28 zrobione
+- mercury-cmd: wydanie lokalne 3.1.4.31 zrobione
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
@@ -69,7 +69,7 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.31"
+export TAG_VERSION="3.0.4.54"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
@@ -188,3 +188,7 @@ hgdb:
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
+   
+mercury-docker:
+>018-Usunięcie-jednego-niepotrzebnego-serwera-Terrracota-w-konfiguracjach-3-węzłowych   
+D:\workspace\git\mercury-intelliJ-workspace\tasks\mercury-docker
