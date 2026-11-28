@@ -76,7 +76,7 @@ git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-257
+export BRANCH_VERSION=hgdb-018
 git push origin ${BRANCH_VERSION}
 ```
 
@@ -190,5 +190,4 @@ hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
    
 mercury-docker:
->018-Usunięcie-jednego-niepotrzebnego-serwera-Terrracota-w-konfiguracjach-3-węzłowych   
-D:\workspace\git\mercury-intelliJ-workspace\tasks\mercury-docker
+   D018-Usunięcie-jednego-niepotrzebnego-serwera-Terrracota-w-konfiguracjach-3-węzłowych   

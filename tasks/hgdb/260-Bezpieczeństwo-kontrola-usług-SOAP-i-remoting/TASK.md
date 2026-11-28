@@ -33,7 +33,7 @@ Powiązania: zadanie 217 (reprezentowanie użytkowników w REST i GUI), zadanie 
 
 | Rodzaj | Skąd | Kto używa | Weryfikacja ról kontekstu |
 | :--- | :--- | :--- | :--- |
-| token klastra | plik konfiguracji, generowany raz na klaster przy inicjalizacji, taki sam w każdym węźle, stały identyfikator (np. `mercury-cluster`) | tylko węzły klastra (master i slave, przekazywanie kontekstu użytkownika końcowego już zweryfikowanego na wejściu REST) | brak (zaufany) |
+| token klastra | para `mercury.ws.security.identifier` (dziś `mercury`) i `mercury.ws.security.token` w konfiguracji; token generowany raz na klaster przy inicjalizacji, taka sama para w każdym węźle | tylko węzły klastra (master i slave, przekazywanie kontekstu użytkownika końcowego już zweryfikowanego na wejściu REST) | brak (zaufany) |
 | token klienta | tabela w `mercury-common`, zarządzany z `mercury-gui-auth` | zewnętrzni klienci SOAP i remoting | tak, wg zasad 217 |
 
 **Uwierzytelnianie:** nazwa klienta jest identyfikatorem w Basic (`/remoting`) i w `UsernameToken` (SOAP), token jest hasłem. Serwer szuka klienta po nazwie, porównuje token w stałym czasie, ustala konto techniczne reprezentujące i stosuje reguły 217.
@@ -46,15 +46,23 @@ Powiązania: zadanie 217 (reprezentowanie użytkowników w REST i GUI), zadanie 
 
 **Migracja:** zasada „upgrade wymienia cały serwer”, bez okresów przejściowych i adapterów zgodności: stary mechanizm wspólnego tokenu jest usuwany w tej samej zmianie. Klienci, którzy dziś używają tokenu z konfiguracji (`lu2hgdb-load`, `mercury-cmd`, BPM, `hgdb-client-open`, testy z `test.properties`), muszą dostać własne tokeny klientów. Lista klientów i sposób wydania tokenów do ustalenia.
 
-## Pytania otwarte (czekają na autora)
+## Decyzje autora (2026-11-28)
 
-1. Przechowywanie tokenu: **skrót SHA-256 i pokazanie tokenu raz** (rekomendacja; wymaga zamiany `WSSEUsernameTokenCallback` na walidator) czy tekst jawny?
-2. Czy ograniczać, **kogo** klient może reprezentować (lista użytkowników), czy wystarczy reguła z 217 (rola `mrc-useradmin` reprezentuje każdego)?
-3. Czy token klastra ma być akceptowany **tylko pod stałym identyfikatorem** (np. `mercury-cluster`), a klienci muszą używać własnych nazw?
-4. Czy ruch między węzłami (zweryfikowany kontekst) ma pomijać weryfikację ról?
-5. Pierwszy klient: skąd bierze się pierwszy token klienta, zanim GUI będzie dostępne (np. z tokenu klastra, skrypt inicjalizacji)?
-6. Co z CMIS (`/cmisws*`)? Dziś ma Basic z użytkownikiem i hasłem w realmie (`HttpCmisAuthenticator`), czyli poza tym zadaniem.
-7. Co z `mercury.remote.security.enabled`: usunąć opcję (zabezpieczenie zawsze włączone)? Obecnie brak właściwości = brak uwierzytelniania.
+1. Token klienta w bazie jako **skrót SHA-256**, pokazywany raz przy utworzeniu.
+2. Bez listy reprezentowanych użytkowników: obowiązuje reguła z 217 (rola `mrc-useradmin` reprezentuje każdego).
+3. Token klastra jest akceptowany pod identyfikatorem z `mercury.ws.security.identifier` (dziś `mercury`); **każdy węzeł musi mieć tę samą parę** `mercury.ws.security.identifier` i `mercury.ws.security.token`. Ta para działa dziś w `RemoteBasicAuthFilter` (`/remoting`), w `WSSEUsernameTokenCallback` (SOAP) i jako dane klienta w `HttpInvokerProxyFactoryDynamicRegistry` (przekazywanie między węzłami, mercury-srv-slave); w obrazie Docker wartość wstawia `SECURITY_TOKEN`.
+4. Ruch między węzłami (token klastra) pomija weryfikację ról.
+5. Pierwszy klient: skrypt inicjalizacji tworzy go przy starcie produktu, obok tokenu klastra; GUI służy potem do zarządzania i odwoływania.
+6. CMIS poza zakresem 260.
+7. Opcja `mercury.remote.security.enabled` jest usuwana (zabezpieczenie zawsze włączone). Uwaga: `mercury.ws.security.enabled` z `commandLine.properties` to inna, klienckia właściwość narzędzi CLI i nie jest tym samym.
+
+## Ustalenia o strukturze kodu (2026-11-28)
+
+- Encje bazy "common" (pakiet `pro.ibpm.mercury.entities.common`, jednostka `mercuryDBCommon`, JNDI `jdbc/MercuryDBCommon`, tabele `COM_*`) leżą w **mercury-lib**: interfejs `M*` w `mercury-core`, klasa w `mercury-entities`. W `mercury-entities-ids` (mercury) są tylko generatory identyfikatorów (`*Seq`, tabela `TMP_SEQ_*`). Etap 2 obejmuje więc **mercury-lib i mercury** (gałęzie `hgdb-260` w obu); mercury-lib trzeba wydać lokalnie, zanim `mercury` zobaczy nową encję.
+- W Dockerze `hibernate.hbm2ddl.auto=update` (ws-app), więc tabela powstaje sama; w pozostałych instalacjach `none`, stąd potrzebne skrypty DDL.
+- Dodane w mercury-lib (kompiluje się): `MWsClient`, `WsClient` (tabela `COM_WS_CLIENTS`: ID, CLIENT_NAME unikalna, TOKEN_HASH, ACCOUNT_NAME (konto klienta w realmie mercury-ldap, z którego serwer ustala role), IS_ACTIVE, CREATE_DATE, CREATED_BY, EXPIRE_DATE, DESCRIPTION).
+- Dodane w mercury (jeszcze bez DAO): `WsClientSeq` (`TMP_SEQ_WS_CLIENTS`; wiersz segmentu w `IGO_SEQ_PK` tworzy generator przy pierwszym użyciu) oraz skrypty DDL `db/common/01_ws_clients_{postgresql,oracle,mysql,mssql,hsql}.sql`.
+- Brak istniejących DAO na jednostce `mercuryDBCommon` (jest tylko baza `CommonDAOSupport`/`MCommonDAOSupport`), więc `WsClientDAO` będzie pierwszym; wymaga wydanej wersji mercury-lib z `WsClient`.
 
 ## Do sprawdzenia przed implementacją
 
