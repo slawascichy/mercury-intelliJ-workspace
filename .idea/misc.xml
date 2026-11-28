@@ -16,6 +16,7 @@
         <option value="$PROJECT_DIR$/../ccrto-openapi/pom.xml" />
         <option value="$PROJECT_DIR$/../sccommon/pom.xml" />
         <option value="$PROJECT_DIR$/../bpm-security-provider/pom.xml" />
+        <option value="$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/pom.xml" />
       </list>
     </option>
     <option name="ignoredFiles">

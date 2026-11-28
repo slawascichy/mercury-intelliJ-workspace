@@ -8,17 +8,20 @@
         <outputRelativeToContentRoot value="true" />
         <module name="mercury-srv-cmd" />
         <module name="mercury-core" />
+        <module name="lu2hgdb-lucene9" />
         <module name="plugin-wiener-provider" />
         <module name="mercury-srv-slave" />
         <module name="hgdb-multi-client" />
         <module name="sccommon-utils" />
         <module name="hgdb-ws-client-cxf" />
+        <module name="lu2hgdb-core" />
         <module name="mercury-gui-registry" />
         <module name="security-integrations" />
         <module name="security-mq-client" />
         <module name="security-provider" />
         <module name="sccommon-eclipse-emf-api" />
         <module name="sccommon-mail" />
+        <module name="lu2hgdb-lucene7" />
         <module name="mercury-core-server" />
         <module name="mercury-bpm-fix" />
         <module name="security-wsjmx-client" />
@@ -63,6 +66,7 @@
         <module name="sccommon-ldap" />
         <module name="mercury-ws-dto-api" />
         <module name="mercury-benchmark" />
+        <module name="lu2hgdb-api" />
         <module name="sccommon-cache" />
         <module name="mercury-gui-auth" />
       </profile>

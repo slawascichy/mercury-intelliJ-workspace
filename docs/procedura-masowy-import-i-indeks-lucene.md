@@ -27,6 +27,7 @@ Kroki 1–6 poniżej da się wykonać ręcznie. Dla pełnego importu indeksu INE
 przebiegiem, monitorowaniem i rozwiązywaniem problemów: `mercury-cmd/mercury-lu2hgdb/cluster/README.md`.** Skrót:
 
 ```bash
+# wszystkie polecenia na masterze klastra: ssh <użytkownik>@k8s-master (kubectl właściwego klastra jest tylko tam)
 bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh preflight   # lista kontrolna (węzły, baza, narzędzia, miejsce, parametry)
 screen -S lu2hgdb
 bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh run         # konwersja, ładowanie, (DO_INDEX=1) budowa indeksu i podmiana na węzłach, weryfikacja

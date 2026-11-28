@@ -3,9 +3,9 @@
 ####################
 - sccommon: 2.0.0.5 zrobione
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
-- mercury-lib: wydanie 3.0.4.30 zrobione
+- mercury-lib: wydanie 3.0.4.31 zrobione
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT)
-- mercury: wydanie lokalne 3.0.4.53 zrobione
+- mercury: wydanie lokalne 3.0.4.54 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.28.45 zrobione
 - mercury-cmd: wydanie lokalne 3.1.4.28 zrobione
 - zmiany dla powyższych modułów zatwierdzone
@@ -69,7 +69,7 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.1.4.21"
+export TAG_VERSION="3.0.4.31"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
@@ -158,7 +158,7 @@ hgdb:
    D171-Optymalizacja-optymalizatora-kosztowego
    D180-Problem-z-niektórymi-metodami-w-usłudze-CaseIndexerFieldsManagerAction
    D190-Dokumentacja-metadane-typow
->191-Rewizja-wersji-migracja-Java17
+   D191-Rewizja-wersji-migracja-Java17
    D192-Lokalizacja-opisow-specyfikacji-i-tekstow-stalych
  B193-Analiza-typu-porownanie-wektorowe
  B195-Lokalizacja-interfejsu-Swagger-UI
@@ -182,6 +182,9 @@ hgdb:
    D240-Ujednolicenie-wersji-zaleznosci-mercury-cmd-hgdb-client-open
    D241-Weryfikacja-obserwacji-po-wykonaniu-zadania-236
    D245-Błędy-stron-statycznych-html
+   D256-Upgrade-Terracotta-do-wersji-obsługiwanej-przez-Java-17
+>257-Test-porównawczy-dla-indeksu-Lucene-9
+260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting   
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli

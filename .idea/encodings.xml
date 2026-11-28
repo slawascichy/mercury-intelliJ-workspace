@@ -61,6 +61,20 @@
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-install-package/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-install-package/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-install-package/src/main/scripts" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-api/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-core/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-core/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-dist-lucene7/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-dist-lucene7/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-dist-lucene9/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-dist-lucene9/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-lucene7/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-lucene7/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-lucene9/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/lu2hgdb-lucene9/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-lu2hgdb/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-srv-cmd/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-srv-cmd/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/../mercury-cmd/mercury-transfer/src/main/java" charset="UTF-8" />
