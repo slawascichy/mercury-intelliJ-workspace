@@ -16,4 +16,6 @@ Propozycja: dwa serwery, aktywny i pasywny
 - Kompozycja: usunięty `ehcache-node3`, listy `EHCACHE_TERRACOTA_CONNECTION` mają dwa wpisy, zależności węzła 3 wskazują `ehcache-node2`; `docker compose config` przechodzi.
 - Chart: pętla po `ehcache.servers`, lista połączeń budowana z tej wartości, oczekiwanie węzła/POI N na `ehcache-node(min(N, servers))`; `helm template` daje 2 Deploymenty i 2 Service Ehcache (z `--set ehcache.servers=3` trzy).
 - Dokumentacja: README kompozycji, `ehcache/README.md`, `charts/README.md`, `docs/moduly/mercury-docker.md`.
-- Do zrobienia: test awarii na kompozycji (zabicie aktywnego serwera), strony docusaurus `Kubernetes_installation` (wiersze 44 i 510, en i pl; poczekać na zamknięcie 257), kompozycja dwuwęzłowa bez zmian.
+- Docusaurus: `Kubernetes_installation` (en i pl) opisuje dwa serwery Terracotta, `ehcache.servers` i ok. 22,5 GiB żądań (gałąź hgdb-018 w docusaurus-hgdb).
+- Test lokalny (2026-11-28): dwa serwery z obrazu `ibpm/ehcache:mercury-hgdb-3.0-3.10.8`, `HGDB_NODES=2`; zabicie aktywnego -> pasywny aktywny po ok. 36 s; powrót zabitego jako `PASSIVE-STANDBY`. Nie sprawdzono ponownego połączenia węzłów Mercury (pełna kompozycja). Obrazy bez zmian, wydanie nie jest potrzebne.
+- Kompozycja dwuwęzłowa bez zmian. Klaster `mercury-cluster` nie zmieniony (trwa import); wdrożenie charta po imporcie.
