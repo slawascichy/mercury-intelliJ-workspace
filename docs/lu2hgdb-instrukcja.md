@@ -82,6 +82,7 @@ Opcje wyboru danych:
 | `--max-documents N` | górny limit skonwertowanych spraw (bieżący korzeń jest kończony) |
 | `--anonymize-key <tekst>` | klucz anonimizacji: ten sam klucz i te same dane dają ten sam wynik; bez klucza narzędzie losuje klucz. **Dla zbiorów ładowanych w kilku przebiegach używaj stałego klucza** |
 | `--anonymize-config <plik>` | konfiguracja anonimizacji (zob. krok 3) |
+| `--date-rescheduling <tygodnie>` | przesunięcie wszystkich dat o pełne tygodnie, w czasie lokalnym (zob. niżej, tabela opcji konwertera); `--analyze` podpowiada wartość |
 | `--xml-out <katalog>` | zamiast ZIP: pojedyncze pliki `<caseId>.xml` (zawsze zanonimizowane) |
 | `--check-conversion` | tylko próbna konwersja w pamięci i liczniki, bez zapisu |
 
@@ -94,7 +95,11 @@ Co robi konwersja:
 
 Anonimizacja (skrót):
 
-- tekst jest mieszany deterministycznie z kluczem (szyfrowanie z zachowaniem formatu, `Fpe`); **maskowane są tylko litery ASCII a–z i A–Z** (wielkość liter zostaje), litery z ogonkami zostają bez zmian na swoich miejscach,
+- tekst jest mieszany deterministycznie z kluczem (szyfrowanie z zachowaniem formatu, `Fpe`); **maskowane są tylko litery ASCII a–z i A–Z** (wielkość liter zostaje, a to samo słowo w różnej wielkości liter mapuje się spójnie), litery z ogonkami zostają bez zmian na swoich miejscach i dzielą słowo,
+- **prefiks 4 znaków słowa jest zachowany** (od 2026-11-28, `Anonymizer.mapTextWord`): słowa o tym samym początku (do czterech znaków, bez względu na wielkość liter) mają po
+  zmieszaniu ten sam początek, więc zapytania z wildcardem na końcu (`Poz*` i `Zar*`) dają tyle samo trafień, a kształt słownika terminów indeksu zostaje. Dalsza część słowa jest mieszana jedną permutacją
+  zależną od prefiksu (różnowartościowo). Prefiksy dłuższe niż 4 znaki, wildcardy w środku i na początku oraz liczby (zakresy, sortowanie) nie odpowiadają oryginałowi;
+  litery spoza ASCII dzielą słowo, więc `Poznań` i `Poznan` mają wspólny początek, ale różne końcówki,
 - wartości JSON (obiekt albo tablica): mieszane są tylko wartości tekstowe i liczbowe, nazwy pól i struktura zostają,
 - PESEL i daty mają osobne reguły (konfigurowalne), pola dat w sekundach (10 cyfr) są rozpoznawane i przy ładowaniu mnożone przez 1000,
 - kryterium: niezanonimizowane zostaje to, co nie wskazuje jednoznacznie osoby (ID, daty, liczniki, statusy).
@@ -148,6 +153,12 @@ Opcje:
 | `--with-ids` | zostaw ID spraw z XML (domyślnie serwer nadaje nowe ID) |
 | `--return-saved` | serwer zwraca zapisane sprawy (domyślnie `maxResults=0`) |
 | `--bpm-id-new-id` | zamień `bpmProcessId` każdej sprawy na nową wartość z sekwencji serwera (`--bpm-id-sequence`, `--bpm-id-block`); domyślnie wyłączone |
+| `--keep-dates` | daty utworzenia i ostatniej modyfikacji z nagłówka XML zamiast czasu zapisu (parametr `saveRequestContext.setCustomModifyDate`); serwer 3.0.4.53 lub nowszy honoruje go dla roli `mrc-admin` (loader ją wysyła). Zachowane daty nie mają milisekund |
+| `--skip-last-modification` | bez zapisu do bufora „ostatnio zmienionych spraw” (parametr `saveRequestContext.skipLastModificationRegistry`); historia i indeks działają normalnie. Serwer 3.0.4.49 lub nowszy |
+| `--rejected-out <plik>` | sprawy odrzucone przez serwer trafiają do pliku (część, partia, wpis, typ, komunikat), a ładowanie idzie dalej: nieudana partia jest zapisywana sprawa po sprawie. Błąd połączenia nadal kończy partię porażką. Bez tej opcji nieudana partia zatrzymuje część |
+| `--max-rejected N` | z `--rejected-out`: po N odrzuconych w jednym uruchomieniu partia kończy się błędem (domyślnie 1000) |
+| `--create-stores <plik>` | zamiast ładowania tworzy magazyny z pliku `Typ=id` (`--analyze` konwertera) przez API serwera |
+| `--create-groups <plik>` | zamiast ładowania tworzy grupy spraw z listy identyfikatorów (`--groups-out` konwertera) paczkami po 500, z pominięciem istniejących; `--threads` wątków |
 
 Jak działa ładowanie:
 
@@ -157,6 +168,36 @@ Jak działa ładowanie:
 - końcowe podsumowanie: `Done: cases N in M batches, failed batches K, elapsed S s, X cases/s`.
 
 Kilka ładowarek równolegle (zmierzone: 3 węzły ok. 294–384 spraw/s, w zależności od układu bazy): przygotuj **rozłączne podzbiory** (`--root-from` i `--root-fraction`, albo podział części ZIP na katalogi) i uruchom po jednej ładowarce na węzeł z osobnym plikiem `--config` (inny `target.ws.url`).
+
+## Układ `refs`, grupy i magazyny (zadanie 257, od 2026-11-28)
+
+Domyślny układ konwertera (`--layout nested`) zagnieżdża podsprawy w korzeniu, więc **podsprawa wspólna dla kilku rodziców jest powtórzona w każdym** (w danych INEA
+ok. 4% podspraw jest wspólnych) i ładowana wielokrotnie. Dla dużych zbiorów służy układ `refs`: każda podsprawa jest osobną sprawą zapisaną raz, a rodzic ma tylko nagłówek
+wskazujący na nią (serwer rozpoznaje to jako odwołanie: pusta suma kontrolna i istniejący `caseId`). Ładuj wtedy z `--with-ids`, żeby odwołania zgadzały się z identyfikatorami.
+
+| Opcja konwertera | Znaczenie |
+| :--- | :--- |
+| `--date-rescheduling <weeks>` | przesuwa wszystkie daty spraw (nagłówek: utworzenia, modyfikacji, terminu, zakończenia; atrybuty typu data, także w sekundach) o tyle **pełnych tygodni**, w czasie lokalnym strefy `date.rescheduling.zone` (domyślnie Europe/Warsaw), więc dzień tygodnia i godzina lokalna zostają jak w źródle; nadpisuje klucz `date.rescheduling` z `--anonymize-config` (domyślnie 0). Daty w tekstach i JSON nie są przesuwane. `--analyze` wypisuje zakres dat i sugerowaną liczbę tygodni (`<katalog>/dates.txt`) |
+| `--layout <nested\|refs>` | układ wyjścia `--zip-out`; `refs` zapisuje każdą podsprawę raz i warstwy `L<wysokość>` (podsprawy) oraz `R` (korzenie z odwołaniami) |
+| `--phase <children\|roots\|both>` | z `refs`: tylko podsprawy, tylko korzenie albo oba w jednym skanie |
+| `--registry <plik>` | z `refs`: rejestr podspraw zapisanych we wcześniejszych przebiegach (czytany na starcie, uzupełniany po sukcesie): podsprawa wspólna dla fragmentów powstaje raz |
+| `--analyze <katalog>` | analiza indeksu: liczy korzenie wg typów i zapisuje `<katalog>/stores.map` (jeden magazyn na typ korzenia), po czym kończy |
+| `--store-map <plik>` | mapa `Typ=id`: korzeń i jego podsprawy dostają magazyn typu korzenia (`storeId` w nagłówku); magazyny muszą istnieć (`lu2hgdb-load --create-stores`) |
+| `--store-id-base N` | najmniejszy identyfikator magazynu dla nowego typu przy `--analyze` (domyślnie 100000) |
+| `--groups-out <plik>` | identyfikatory grup użytych przez sprawy (z `--group-id-offset`); grupy muszą istnieć (`lu2hgdb-load --create-groups`) |
+| `--groups-registry <plik>` | z `--groups-out`: rejestr grup już wypisanych; grupa wspólna dla fragmentów jest tworzona raz |
+| `--group-id-offset N` | liczba dodawana do identyfikatora grupy ze źródła (`mrc_grGroupCase_id`), żeby grupy nie kolidowały z numerowanymi przez serwer (domyślnie 1000000000) |
+
+Kolejność dla pełnego importu (robi ją `lu2hgdb-full.sh`, zob. `mercury-cmd/mercury-lu2hgdb/cluster/README.md`):
+
+1. `--analyze` → `stores.map`, potem `lu2hgdb-load --create-stores stores.map` (magazyny przez API),
+2. dla każdego fragmentu: `--layout refs --phase both --registry … --store-map … --groups-out … --groups-registry …`,
+3. `lu2hgdb-load --create-groups <groups.txt>` (grupy fragmentu przez API, zanim ruszą jego sprawy; grupa jest wspólna dla wielu spraw, więc równoległe tworzenie jej
+   przez sprawy kolidowało na kluczu głównym),
+4. ładowanie warstw rosnąco `L0`, `L1`, …, na końcu `R`, z `--with-ids --keep-dates --skip-last-modification --rejected-out …`.
+
+Wartości tekstowe dłuższe niż 2600 B (UTF-8) na pozycjach parametrów 1–16 (kolumny z indeksem B-tree) serwer 3.0.4.50 i nowszy zapisuje jako LOB (`${LOB:id}`); odczyt zwraca
+pełną wartość.
 
 ## Krok 8: sprawdź wynik w bazie
 

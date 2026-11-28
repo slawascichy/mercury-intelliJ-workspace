@@ -20,9 +20,28 @@ Zwykły import przez serwer rejestruje każdą zmianę sprawy w buforze indeksu 
 
 Na zbiorze 318 865 spraw budowa indeksu z bazy trwała ok. 2,5–3 minuty (lokalny dysk poda).
 
+## Wariant zautomatyzowany na klastrze (dla pełnego importu)
+
+Kroki 1–6 poniżej da się wykonać ręcznie. Dla pełnego importu indeksu INEA (ok. 22 mln spraw) jest skrypt `lu2hgdb-full.sh` (repozytorium `mercury-cmd`,
+`mercury-lu2hgdb/cluster`), który robi to w `screen` na masterze bez udziału stacji roboczej i jest wznawialny. **Dokładny opis z parametrami, czyszczeniem przed
+przebiegiem, monitorowaniem i rozwiązywaniem problemów: `mercury-cmd/mercury-lu2hgdb/cluster/README.md`.** Skrót:
+
+```bash
+bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh preflight   # lista kontrolna (węzły, baza, narzędzia, miejsce, parametry)
+screen -S lu2hgdb
+bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh run         # konwersja, ładowanie, (DO_INDEX=1) budowa indeksu i podmiana na węzłach, weryfikacja
+bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh status      # postęp, tempo, czas do końca, odrzucone sprawy
+```
+
+Co wiemy o tym wariancie: przebieg 1 mln spraw (2026-11-28) trwał 44 min 50 s, bez nieudanych partii, z 10 odrzuconymi sprawami; pełny import i budowa indeksu z 22 mln
+spraw **nie były jeszcze wykonane**. Import używa układu `refs` (sprawy podrzędne jako osobne sprawy, ładowane warstwami przed rodzicami), zakłada magazyny i grupy przez API,
+zachowuje daty z nagłówka (`--keep-dates`) i pomija bufor ostatnich zmian (`--skip-last-modification`). Opis modelu zaufania i parametrów zapisu:
+[bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md](bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md).
+
 ## Wymagania
 
-- Serwer **3.0.4.47 lub nowszy** (polecenia wstrzymania w `mercury`) i `mercury-cmd` **3.1.4.23 lub nowszy** (`index-hold`, `index-release`).
+- Serwer **3.0.4.47 lub nowszy** (polecenia wstrzymania w `mercury`) i `mercury-cmd` **3.1.4.23 lub nowszy** (`index-hold`, `index-release`). Dla wariantu zautomatyzowanego:
+  serwer **3.0.4.53 lub nowszy** (próg LOB, daty z nagłówka, pominięcie bufora zmian) i `mercury-cmd` **3.1.4.28 lub nowszy**.
 - Java 17 w obrazach i na stanowisku (od zadania 191 serwer, `mercury-cmd` i obrazy działają na Javie 17).
 - Konto z rolą `mrc-sysadmin` (polecenia `index-hold` i `index-release` wymagają zakresu tokenu OAuth `mrc-sysadmin`).
 - Dostęp do klastra (`kubectl`), do wolumenów indeksu węzłów i do bazy (`psql`).
