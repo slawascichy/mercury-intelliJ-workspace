@@ -186,3 +186,53 @@ Powiązania: zadanie 217 (reprezentowanie użytkowników w REST i GUI), zadanie 
 - Docusaurus (gałąź `hgdb-260`): nowa strona `005_Configuration/Service_clients.mdx` (en i pl): token klastra, klienci, GUI i endpoint, klienci startowi, role (reguły 217), konfiguracja aplikacji klienckiej, aktualizacja; plus wcześniej `Mercury_transfer` i `Mercury_DB_configuration`.
 
 **Zostaje:** skrypt aktualizacji istniejących baz (INSERT-y realmu i `SystemUser`, tabela `COM_WS_CLIENTS` bez `hbm2ddl=update`), generowanie tokenu klastra w pakiecie instalacyjnym `mercury-cmd`, testy z `test.properties` (profil `scichy`, `scichy-test`), tłumaczenia komunikatów (`de`, `es`, `fr`, `ko` w `mercury-gui-auth`, robi je projekt lokalizacji), obrazy i **test na kompozycji**.
+
+### Obrazy i test na kompozycji (2026-11-29)
+
+**Obrazy w Nexusie** (`nexus.scisoftware.local:5000`, zbudowane z roboczego stanu `mercury-docker` z gałęzi `hgdb-260`): `ibpm/mercury:mercury-hgdb-3.0.4.56` (pakiet instalacyjny 3.0.4.56.POSTGRESQL.20261129 wysłany do repozytorium raw `mercury-docker-packages`) i `ibpm/postgres:mercury-hgdb-3.0` (znacznik nadpisany: nowe skrypty inicjalizacji realmu i `igo_adm_users` z kontami `lu2hgdb` i `admin`; skrypty działają tylko przy pustym katalogu danych, więc istniejące bazy się nie zmieniają). Pierwsze wysłanie obrazu serwera nie dotarło do rejestru (powtórzone z `--no-build`, wtedy przeszło).
+
+**Test kompozycji jednowęzłowej** w katalogu `scratchpad/compose260` (poza repozytorium): `docker-compose.yml` z portami LDAP przesuniętymi na 10389 i 10636 (domyślne 389 i 636 zajmuje kontener `openldap` stosu deweloperskiego), wolumeny jako katalogi w tym samym folderze (nie w `D:\mercury`), `.env` z losowym tokenem klastra, `HGDB_REGISTRY=nexus.scisoftware.local:5000/`. Do sprawdzenia: (1) log serwera: utworzenie klientów `admin` i `lu2hgdb-load`, ścieżka pliku `ws-clients-bootstrap.txt`; (2) bez poświadczeń `/remoting` daje HTTP 401, z tokenem klastra i z tokenem klienta nie; zły token daje 401; (3) tabela `COM_WS_CLIENTS` powstała (`hbm2ddl=update`); (4) strona „Klienci usług” w `mercury-gui-auth` (rola `mrc-sysadmin`): lista, nowy klient, odwołanie, nowy token; (5) po odwołaniu klient dostaje 401 (po czyszczeniu pamięci podręcznej); (6) weryfikacja kontekstu klienta (SOAP i `/remoting`): rola spoza realmu odrzucona; (7) ładowarka `lu2hgdb-load` z tokenem klienta i kontem `lu2hgdb` (`--keep-dates`).
+
+### Wynik testu na kompozycji (2026-11-29, `mercury-single-node` z obrazem serwera 3.0.4.56)
+
+**Znalezione błędy i naprawy**
+
+1. **Błąd w kodzie (naprawiony w źródle, wymaga nowego wydania `mercury`).** Klucz mapy `wss4j.validator.map` w `webService.xml` był zwykłym tekstem, a CXF rzutuje klucze na `QName` (`ClassCastException: String cannot be cast to QName`), więc **cały kontekst `mercury-ws-app` się nie uruchamiał**. Poprawka: bean `wssUsernameTokenQName` (`javax.xml.namespace.QName`) i `<entry key-ref="wssUsernameTokenQName" value-ref="wsUsernameTokenValidator"/>` we wszystkich 48 endpointach. Na kompozycji sprawdzone przez wgranie poprawionego pliku do kontenera; **obraz 3.0.4.56 ma jeszcze błąd, trzeba wydać 3.0.4.57**.
+2. **Nieaktualne tagi obrazów** (obserwacja 231): `ibpm/ehcache:mercury-hgdb-3.0` to Terracotta 3.6.1 (serwer wymaga 3.10.8, węzeł nie łączy się z Terracottą), `ibpm/activemq:mercury-hgdb-3.0` ma konfigurację brokera bez `id="broker"`. W teście użyto tagów jak w klastrze: `ehcache:mercury-hgdb-3.0-3.10.8` i `activemq:mercury-hgdb-3.0-5.19.12`.
+3. Test `SimpleClientTest` w `hgdb-client-open` nie uruchamia się (`NoClassDefFoundError: org/apache/log4j/config/PropertyPrinter` w `TestPropertiesLoader`, pozostałość po usunięciu log4j 1.x); niezwiązane z 260. Wywołania sprawdzono sondą z tego samego klienta.
+
+**Potwierdzone na kompozycji (wszystko po wgraniu poprawki z punktu 1)**
+
+- **Start i inicjalizacja:** serwer wstaje bez `SEVERE`; `hbm2ddl=update` tworzy `COM_WS_CLIENTS` w bazie „common”; bootstrap utworzył klientów `admin` (konto `admin`) i `lu2hgdb-load` (konto `lu2hgdb`); plik `ws-clients-bootstrap.txt` ma uprawnienia 0600; w bazie są tylko skróty SHA-256 (64 znaki); tokeny mają 256 znaków, token klastra 64.
+- **`/remoting` (uwierzytelnianie):** bez poświadczeń, zły token, token cudzego klienta, nieistniejący klient i identyfikator klastra ze złym tokenem dają HTTP 401; token klastra, token `admin` i token `lu2hgdb-load` przechodzą (HTTP 500 to `GET` na usłudze `POST`).
+- **SOAP (`UsernameToken`):** dobre poświadczenia przechodzą (dalszy błąd to pusta treść), złe i nieistniejący klient dają `SecurityError`.
+- **Cykl życia klienta** (`/admin/ws-clients`, sesja `admin`): utworzenie (token raz), odwołanie (natychmiast 401), przywrócenie, nowy token (stary 401), wygasły klient (401), duplikat i nazwa z dwukropkiem i zła data (czytelne błędy), brak nagłówka `X-Requested-With` (odmowa), brak sesji (302), lista bez skrótów i tokenów.
+- **Strona `mercury-gui-auth` `/ui/ws-clients`:** HTTP 200, tytuł „Klienci usług”, brak brakujących kluczy tekstów, wspólna sesja logowania. Nie sprawdzono interakcji w przeglądarce (przyciski, jednorazowy token), tylko wyrenderowanie strony.
+- **Weryfikacja kontekstu** (`NotyficationAction.echo(Context, "Test")` klientem `hgdb-client-open`, SOAP i `/remoting`, identyczne wyniki): klient `admin` z domyślnym kontekstem (użytkownik spoza konta) odrzucony; `admin` jako `admin` (role domyślne i `mrc-sysadmin`) OK; `admin` z rolą `mrc-admin` (jej nie ma w realmie) odrzucony; `lu2hgdb-load` jako `lu2hgdb` z `mrc-user,mrc-admin` OK; `lu2hgdb-load` jako `admin` (brak `mrc-useradmin` w koncie) odrzucony; token klastra z dowolnym użytkownikiem i rolą OK (zaufany).
+
+**Nie sprawdzone:** ładowarka `lu2hgdb-load` na pełnym przepływie, kompozycja trzywęzłowa i Helm (generowanie tokenu, `lookup`), unieważnianie pamięci podręcznej na wielu węzłach, `license-registry`, aktualizacja istniejących baz, interakcje w przeglądarce.
+
+### Układ formularzy w `mercury-gui-auth` (2026-11-29)
+
+Na prośbę autora formularze mają ten sam układ co „OAuth configuration”: ramka (`panel panel-default`) z nagłówkiem (`panel-title`), formularz poziomy (`form-horizontal`, etykiety `col-sm-3`, pola `col-sm-5`), na pełną szerokość okna (bez `max-width: 560px`).
+
+- `users.jsp` (dodawanie użytkownika), `user-edit.jsp` (nagłówek panelu „Edycja konta”, klucz `users.edit.formTitle`) i `profile.jsp` (dwa panele: pełna nazwa, zmiana hasła; usunięty tryb `narrow` strony).
+- `ws-clients.jsp`: formularz w ramce z nagłówkiem; ten sam formularz służy do **dodawania i zmiany** klienta (przycisk „Edytuj” przy każdym klientze, nazwa i konto tylko do odczytu, zmiana daty ważności i opisu przez `POST {name}/update`, puste pole usuwa wartość, przycisk „Anuluj”); nowe teksty `wsclients.edit*` (en, pl).
+- Sprawdzone na kompozycji: struktura wyrenderowanych stron (HTTP 200; `panel-heading`, `form-horizontal`, `col-sm-3`; brak `max-width: 560px` i `mgui-narrow`; brak brakujących kluczy tekstów) oraz endpoint `update`. **Nie sprawdzono wyglądu w przeglądarce** ani działania skryptu strony (przyciski, tryb edycji).
+- Poprawka błędu dat w `WsClientAdminController`: data ważności jest teraz datą w UTC i obowiązuje do końca wskazanego dnia (23:59:59 UTC); wcześniej była parsowana w strefie serwera (na serwerze poza UTC edycja pokazałaby datę o dzień wcześniejszą) i klient przestawał działać na początku tego dnia. Wymaga wydania `mercury` (razem z poprawką `QName`).
+
+### Test obrazu z wydania 3.0.4.57 (2026-11-29, kompozycja od zera, bez ręcznych poprawek)
+
+Wydania: `mercury` 3.0.4.57 (z poprawkami `QName`, dat i widoków GUI), `mercury-cmd` 3.1.4.34; obraz `ibpm/mercury:mercury-hgdb-3.0.4.57` w Nexusie (wysłany z drugiej próby; pierwsza przerwała się `unexpected EOF`, a po niej przestał odpowiadać Docker Desktop i trzeba go było zrestartować). Kompozycja `mercury-single-node` z czystymi danymi (katalog `scratchpad/compose260`), obrazy pomocnicze jak w klastrze (`ehcache:-3.10.8`, `activemq:-5.19.12`).
+
+**Wynik: wszystko zgodne z założeniami.**
+
+- Start: serwer wstaje, `SEVERE: 0`, poprawka `QName` obecna w obrazie (48 wpisów `key-ref`), bootstrap utworzył klientów `admin` i `lu2hgdb-load`, plik z tokenami 0600, w bazie tylko skróty.
+- `/remoting` i SOAP: odrzucenia (bez poświadczeń, zły token, token cudzego klienta, nieistniejący klient, identyfikator klastra ze złym tokenem) i przejścia (token klastra, tokeny klientów) jak wcześniej.
+- Weryfikacja kontekstu (SOAP i `/remoting`, wyniki identyczne): `admin` jako `admin` (również z rolą `mrc-sysadmin`) OK; `admin` z rolą `mrc-admin` i z domyślnym kontekstem odrzucony; `lu2hgdb-load` jako `lu2hgdb` z `mrc-user,mrc-admin` OK; `lu2hgdb-load` jako `admin` odrzucony; token klastra z dowolnym użytkownikiem i rolą OK.
+- Cykl życia klienta i błędy jak wcześniej; zmiana klienta: data ważności zapisywana jako 23:59:59 UTC wskazanego dnia (`2031-01-15T23:59:59Z`), usunięcie daty i opisu działa.
+- Strony GUI: `oauth`, `users`, `profile`, `ws-clients` (HTTP 200, układ jak OAuth); strona edycji użytkownika sprawdzona wcześniej (adres z parametrem `name`).
+
+**Nadal nie sprawdzone:** ładowarka `lu2hgdb-load` na pełnym przepływie (wymaga części ZIP i wstępnie założonych magazynów i grup), kompozycja trzywęzłowa i Helm (generowanie tokenu, `lookup`), unieważnianie pamięci podręcznej na wielu węzłach, `license-registry`, skrypt aktualizacji istniejących baz, interakcje strony w przeglądarce, tokeny klastra w pakiecie instalacyjnym `mercury-cmd`.
+
+**Uwaga o stosie deweloperskim:** po restarcie Docker Desktop kontenery `mercury-activemq`, `mercury-terracotta` i `openldap` (stos testów Maven) są zatrzymane (`Exited (137)`); wstał tylko `mercury-mysql`.
