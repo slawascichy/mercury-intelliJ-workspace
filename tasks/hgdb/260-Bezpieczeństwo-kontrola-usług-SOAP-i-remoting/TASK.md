@@ -236,3 +236,66 @@ Wydania: `mercury` 3.0.4.57 (z poprawkami `QName`, dat i widoków GUI), `mercury
 **Nadal nie sprawdzone:** ładowarka `lu2hgdb-load` na pełnym przepływie (wymaga części ZIP i wstępnie założonych magazynów i grup), kompozycja trzywęzłowa i Helm (generowanie tokenu, `lookup`), unieważnianie pamięci podręcznej na wielu węzłach, `license-registry`, skrypt aktualizacji istniejących baz, interakcje strony w przeglądarce, tokeny klastra w pakiecie instalacyjnym `mercury-cmd`.
 
 **Uwaga o stosie deweloperskim:** po restarcie Docker Desktop kontenery `mercury-activemq`, `mercury-terracotta` i `openldap` (stos testów Maven) są zatrzymane (`Exited (137)`); wstał tylko `mercury-mysql`.
+
+## Test ładowarki lu2hgdb-load (2026-11-29)
+
+- Na kompozycji (obraz 3.0.4.57) ładowarka z klientem `lu2hgdb-load` i domyślnym kontekstem (użytkownik systemu, wszystkie role systemowe) dostała `SecurityException: The context was rejected.` Dodano `--user` i `--roles` w `Lu2HgdbLoad`; `pipeline.sh` przekazuje `LOAD_CLIENT_ACCOUNT` (domyślnie `lu2hgdb`) i `LOAD_CLIENT_ROLES` (domyślnie `mrc-user,mrc-admin`); opis w `mercury-lu2hgdb/README.md`.
+- Wynik z `--user lu2hgdb --roles mrc-user,mrc-admin` na 2 częściach z runnera (233 sprawy): 0 odrzuconych, 0 błędnych partii.
+- Błąd Windows (usuwanie otwartego ZIP w `processPart`) poprawiony: usuwanie części po zamknięciu `ZipFile`.
+- Autor musi ponownie wydać mercury-cmd, żeby poprawka trafiła do pakietu. Kompozycja compose260 zatrzymana.
+
+## Skrypt upgrade istniejących baz (2026-11-29)
+
+- `mercury-docker/postgresql/upgrade/260-ws-clients-realm-postgresql.sh`: idempotentny; dopisuje konto `lu2hgdb` w realmie (hash zerowy, role mrc-user i mrc-admin) oraz wiersze SystemUser `lu2hgdb` (-1) i `admin` (-2). Tabelę `com_ws_clients` tworzy serwer (hbm2ddl=update); klientów tworzy bootstrap. Opis w `mercury-docker/postgresql/README.md`.
+- Test na compose260: po usunięciu wierszy dwa przebiegi, wiersze uzupełnione, drugi przebieg bez zmian. Dla Oracle, MySQL, MSSQL nie powstał osobny skrypt (są `mercury/db/common/01_ws_clients_*.sql` i skrypty realmu w `mercury-gui-core/db`).
+
+## Token klastra w pakiecie instalacyjnym mercury-cmd (2026-11-29)
+
+- `system-config-sample/linux/bin/generate-security-token.sh` (nowy): losowy token (openssl rand -hex, 64 znaki); `--env` wypisuje linię `mercury.ws.security.token=...`.
+- `bin/mercury-server.sh`: `start` odmawia, gdy `config/mercury.properties` ma pusty token albo wartość `ZMIEN_NA_*` (komunikat z podpowiedzią generatora, STATUS=BAD, kod wyjścia 1). Sprawdzone na plikach z wartością przykładową, pustą i poprawną.
+- `README.txt` (pakiet): usunięty sztywny przykładowy token `3e67...`, jest placeholder; komentarze w README i `mercury.properties` wskazują generator. Całość `system-config-sample` kopiuje `build-installation.xml`, więc skrypt trafi do pakietu bez zmian w buildzie.
+- Nie sprawdzono pełnego startu Tomcata z pakietu (skrypt jest sprawdzony osobno).
+
+## Test trzech węzłów i Helm (2026-11-29)
+
+Kompozycja `mercury-three-node-cluster` z obrazem 3.0.4.57 (kopia w scratchpadzie `compose260-3`, tagi ehcache `-3.10.8` i activemq `-5.19.12`, dodane `hostname: ehcache-nodeN`, uwaga w obserwacji 231), losowy token klastra.
+
+- Start: bootstrap wykonał tylko MASTER (plik `ws-clients-bootstrap.txt`, 0600, tylko na node1); w bazie `admin` i `lu2hgdb-load` bez duplikatów; SLAVE-y nie tworzą klientów.
+- `/remoting` na każdym z 3 węzłów oraz przez load balancer (https): brak poświadczeń 401, zły token 401, token klastra i klient `admin` przechodzą uwierzytelnianie (500 = metoda GET na usłudze POST).
+- Ruch węzłów: SLAVE-y (node2, node3) wołają `/remoting/CaseIndexSecretaryManagerAction` na MASTER z tokenem klastra, odpowiedź 200; w logach żadnych odrzuceń.
+- Zmiana klienta na jednym węźle: klient utworzony na node1 działa od razu na node2 i node3 (baza wspólna). Po odwołaniu: node1 odrzuca od razu, node2 i node3 jeszcze przyjmują (cache 30 s). `POST /admin/ws-clients/cache/invalidate` na node2 odrzuca od razu; node3 bez wywołania odrzuca po TTL (sprawdzone po 35 s). Zgodne z opisem w kontrolerze: unieważnienie trzeba wywołać na każdym węźle albo poczekać `mercury.ws.security.cache.seconds`.
+- Helm (`helm template` przez obraz alpine/helm 3.16.2, bez instalacji w klastrze): renderuje się; `SECURITY_TOKEN` w ConfigMapie losowy 64 znaki, `--set credentials.securityToken=...` go nadpisuje; ehcache 2 serwery (`EHCACHE_TERRACOTA_CONNECTION=ehcache-node1:9410/clustered,ehcache-node2:9410/clustered`). Zachowania `lookup` przy upgrade nie sprawdzono (wymaga klastra K8s zajętego importem 257).
+- license-registry: WAR nie jest wdrażany w żadnej kompozycji ani chartcie; jego filtr `RemoteBasicAuthFilter` działa w trybie tylko-token-klastra (`WsClientAuthenticator.clusterOnly()` przy braku beana). Nieprzetestowane end-to-end (przegląd kodu).
+- Błąd `relation "igo_da_license_keys" does not exist` w logu node1 przy pierwszym starcie na pustej bazie: tabelę tworzy potem hbm2ddl, po starcie ma 1 wiersz (klucz licencji) — niezwiązane z zadaniem.
+
+## Obserwacja 231 zrealizowana w gałęzi hgdb-260 mercury-docker (2026-11-29)
+
+Zmiany opisane w wierszu 231 `docs/obserwacje.md` (tagi `-5.19.12` i `-3.10.8` w kompozycjach, chartach, README i skrypcie budowania, `hostname` w usługach ehcache, źródła obrazów ActiveMQ i Ehcache odzyskane z obrazów w Nexusie). Zmiana jest w tej samej gałęzi co zadanie 260, bo test trzech węzłów ujawnił brak `hostname`; autor może ją wydzielić przy commitach.
+
+## GUI w przeglądarce (2026-11-29)
+
+Test w prawdziwej przeglądarce (Chrome sterowany przez puppeteer-core 23.11.1 z katalogu w scratchpadzie, bez zmian w repozytoriach), na compose260 z obrazem 3.0.4.57. Użytkownik `admin`.
+
+- Logowanie formularzem, przekierowanie na `/ui/ws-clients`; lista pokazuje klientów (admin, lu2hgdb-load, wygasły, utworzeni testowo) ze stanem, datą ważności i akcjami.
+- Dodanie klienta: formularz w panelu „Nowy klient”, po zapisie token pokazany raz w ramce (przycisk „Skopiowałem, ukryj” ją chowa), nowy wiersz na liście.
+- Błąd (ta sama nazwa): ramka błędu widoczna, po następnej udanej operacji znika.
+- Edycja: przycisk Edytuj przełącza formularz („Zmiana klienta”, nazwa zablokowana, „Zapisz zmiany”), zapis zmienia datę ważności i opis, formularz wraca do trybu dodawania.
+- Nowy token i Odwołaj pytają o potwierdzenie (okno confirm); Odwołaj zmienia stan na „odwołany” i przycisk na „Przywróć”; Przywróć wraca do „aktywny”.
+- Układ stron OAuth, Lokalni użytkownicy, Zmiana użytkownika i Profil: panele na pełną szerokość (panel 1248 px przy oknie 1280), nagłówki paneli, formularze `form-horizontal`. Brak błędów JavaScript na żadnej stronie.
+- Uwaga (nie zmieniana): komunikat błędu pokazuje surowy tekst serwera („M0001#node1.<uuid>: This is Throwable message. : Klient o nazwie 'admin' …”); czytelny jest dopiero koniec.
+- Nie sprawdzono: dostępu użytkownika bez roli mrc-sysadmin do strony; innych języków interfejsu; przeglądarek innych niż Chrome.
+
+## Testy Maven na stosie deweloperskim i tłumaczenia (2026-11-29)
+
+Stos autora działał (Terracotta 9510, ActiveMQ 51616, POI 10090, PostgreSQL 5432), profil `scichy-test` (baza mercury-db-test), mvn z JDK 17.
+
+- `mercury-ws-server`: 20 testów, 0 błędów (w tym `WsServerTest` z `testMERC_0168_Scenarios` i `TypeCaseConcurrentSaveTest`).
+- `mercury-srv`: `SrvTest` uruchomiony osobno przechodzi (wszystkie scenariusze OK). W pełnym przebiegu `migrationScenario` pada przez przeciek konfiguracji z `ServerLicenseKeyServiceTest` (zadanie 96): obserwacja 232. Poza tym 223 testy OK, 1 pominięty (w tym `TypeCaseLogicUpdateLockTest`).
+- `mercury-dao` (104), `mercury-gui-auth` (14, 2 pominięte), `mercury-ws-app` (267): bez błędów.
+- Nie uruchomiono: testów `hgdb-client-open` (wymagają działającego serwera z konfiguracją tokenów, klient sprawdzony sondą na kompozycji), `mercury-lib`, `mercury-cmd`.
+- Indeks testowy ws-server (`mercury/integrations/lucene-test/index`, `index2`, poza gitem): zawierał indeksy w starym formacie (`IndexFormatTooOldException` przy Lucene 9.12.3; test wisiał w pętli czekania na sekretarza). Stare katalogi przemianowane na `index.old-20261129` i `index2.old-20261129` (do usunięcia po uznaniu za zbędne), w ich miejsce puste indeksy Lucene 9 (`Case`, `GroupCase`, `GroupCase2Participant`) utworzone małym programem w scratchpadzie, bo kod nie zakłada brakującego katalogu indeksu.
+- Zmiana kodu produkcyjnego i testów: żadna w tym kroku.
+
+### Tłumaczenia GUI (de, es, fr, ko)
+
+35 kluczy (`section.ws-clients.*`, `users.edit.formTitle`, `wsclients.*`) przetłumaczył `localization-project` (`localizer.py translate`, Gemini `gemini-3.8-flash`, `validate`: 0 błędów, brak zmiennych i znaczników straconych). Ręczne poprawki: „realm” zamiast „domaine” (fr) i „영역” (ko), spójnie z istniejącymi tekstami. Dopisane na końcu `mercury-gui-auth/src/main/resources/textmessages/AuthAdminMsg_{de,es,fr,ko}.properties` jako sekwencje `\uXXXX` (jak reszta plików), po 36 linii w pliku; każdy plik ma 294 klucze jak wzorzec. Teksty nie były czytane przez native speakera.

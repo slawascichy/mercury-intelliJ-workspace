@@ -132,3 +132,4 @@ Tylko te repozytoria można przeglądac w ramach wykonywania zadań. Ścieżki s
 - ${MAIN_DIR}\mercury-cmd
 - ${MAIN_DIR}\mercury-docker
 - ${MAIN_DIR}\hgdb-grafana-datasource
+- ${MAIN_DIR}\localization-project

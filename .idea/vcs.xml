@@ -5,6 +5,7 @@
     <mapping directory="$PROJECT_DIR$/../ccrto-openapi" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/../hgdb-client-open" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/../hgdb-grafana-datasource" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/../localization-project" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/../mercury" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/../mercury-client" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/../mercury-cmd" vcs="Git" />
