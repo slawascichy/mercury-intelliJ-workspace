@@ -1,5 +1,7 @@
 # hgdb-260 Bezpieczeństwo - kontrola usług SOAP i remoting
 
+https://github.com/slawascichy/hgdb/issues/260
+
 ## Po co
 Usługi SOAP (`/services`) i zdalne (`/remoting`, 66 eksporterów HttpInvoker) miały jedną wspólną parę identyfikator/token z wartościami domyślnymi (`cxf`/`secret`) i przełącznik `mercury.remote.security.enabled`. Kto znał wartości domyślne, wołał serwer jak zaufany klient i podawał dowolnego użytkownika i dowolne role w `Context`. Zadanie wprowadza osobnych klientów z własnymi tokenami i weryfikację kontekstu wywołania po stronie serwera.
 
