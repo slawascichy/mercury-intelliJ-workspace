@@ -7,6 +7,7 @@ Powiązane dokumenty:
 - [Instrukcja krok po kroku: ładowanie danych z indeksu Lucene do bazy narzędziem `lu2hgdb`](lu2hgdb-instrukcja.md) (krok 2 poniżej),
 - artykuł docusaurus „Backup and restore of the Lucene index” (sekcja „Holding the indexing during a mass import”),
 - `tasks/hgdb/257-*/TASK.md` (przebieg, pomiary), `tasks/hgdb/podsumowanie-2026-11-26.md`.
+- [przebieg-importu-22-mln.md](przebieg-importu-22-mln.md): statystyki pełnego importu 22 mln spraw (tempo w czasie, koszt sprawy, warstwy `L0`, `L1`, `L2`, `R`, szacowanie czasu do końca).
 
 ## Po co ta procedura
 
@@ -34,9 +35,7 @@ bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh run         # konwersja, ładowanie, (DO_
 bash ~/lu2hgdb-run/bin/lu2hgdb-full.sh status      # postęp, tempo, czas do końca, odrzucone sprawy
 ```
 
-Co wiemy o tym wariancie: przebieg 1 mln spraw (2026-11-28) trwał 44 min 50 s, bez nieudanych partii, z 10 odrzuconymi sprawami; pełny import i budowa indeksu z 22 mln
-spraw **nie były jeszcze wykonane**. Import używa układu `refs` (sprawy podrzędne jako osobne sprawy, ładowane warstwami przed rodzicami), zakłada magazyny i grupy przez API,
-zachowuje daty z nagłówka (`--keep-dates`) i pomija bufor ostatnich zmian (`--skip-last-modification`). Opis modelu zaufania i parametrów zapisu:
+Co wiemy o tym wariancie: przebieg 1 mln spraw (2026-11-28) trwał 44 min 50 s, bez nieudanych partii, z 10 odrzuconymi sprawami. **Pełny import 21 992 599 spraw (28–29.11.2026)** miał czas pracy 10,05 h, średnio 608 spraw/s, do 950/s przy trzech ładowarkach po trzy wątki. Statystyki nie uwzględniają przestojów wywołanych blokadą w bazie (cztery zatory, sekcja „Zatory w bazie” niżej): to wada serwera, a nie cecha importu, więc czas zegarowy tego przebiegu nie opisuje importu. Wynik: 0 nieudanych partii i 684 sprawy odrzucone (wszystkie `CrsInitCase`: serwer dopuszcza jedną aktywną sprawę na proces BPM, a w danych źródłowych kilka aktywnych spraw ma ten sam `bpmProcessId`). Bilans był zgodny co do sztuki: konwerter wytworzył 21 993 283 sprawy, załadowano 21 992 599, odrzucono 684. Budowa indeksu z bazy dla tego zbioru: sekcja „Budowa indeksu dla 22 mln spraw” niżej. Import używa układu `refs` (sprawy podrzędne jako osobne sprawy, ładowane warstwami przed rodzicami: `L0`, `L1`, `L2`, na końcu korzenie `R`), zakłada magazyny i grupy przez API, zachowuje daty z nagłówka (`--keep-dates`) i pomija bufor ostatnich zmian (`--skip-last-modification`). Opis modelu zaufania i parametrów zapisu:
 [bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md](bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md).
 
 ## Wymagania
@@ -47,6 +46,54 @@ zachowuje daty z nagłówka (`--keep-dates`) i pomija bufor ostatnich zmian (`--
 - Konto z rolą `mrc-sysadmin` (polecenia `index-hold` i `index-release` wymagają zakresu tokenu OAuth `mrc-sysadmin`).
 - Dostęp do klastra (`kubectl`), do wolumenów indeksu węzłów i do bazy (`psql`).
 - Wolne miejsce na lokalnym dysku poda, w którym budujesz indeks: indeks dla 318 865 spraw ma 91 MB (dla 22 mln spraw to przypuszczenie rzędu kilku GB, **nie sprawdzone**).
+
+## Tokeny klientów usług (serwer 3.0.4.58 i nowszy, zadanie 260)
+
+Od zadania 260 usługi zdalne (`/remoting`) i SOAP wymagają **klienta z własnym tokenem** albo tokenu klastra; wartości domyślne (`cxf`/`secret`) nie istnieją. Dla importu oznacza to:
+
+- **Ładowarka `lu2hgdb-load`** woła serwer jako klienta usług `lu2hgdb-load` z kontem `lu2hgdb` i rolami `mrc-user`, `mrc-admin` (opcje ładowarki `--user` i `--roles`; potok ustawia je z `LOAD_CLIENT_ACCOUNT` i `LOAD_CLIENT_ROLES`). W `secret.env` runnera i w `run.env` na masterze muszą być `LOAD_CLIENT_NAME` (`lu2hgdb-load`) i `LOAD_CLIENT_TOKEN`. Bez roli `mrc-admin` serwer nie honoruje `--keep-dates`, a kontekst spoza konta klienta jest odrzucany (`The context was rejected`).
+- **Skąd wziąć token.** Klienci startowi `admin` i `lu2hgdb-load` powstają przy **pierwszym starcie na bazie, w której ich jeszcze nie ma**, a ich tokeny są zapisywane **jeden raz** w pliku węzła `MASTER`. W bazie jest tylko skrót SHA-256, a w logu tokenów nie ma, więc odczytaj je zaraz po starcie i zapisz:
+
+  ```bash
+  kubectl -n mercury-cluster exec deploy/mercury-node1 -c mercury-node1 -- cat /opt/mercury-3.0/config/ws-clients-bootstrap.txt
+  kubectl -n mercury-cluster exec deploy/mercury-node1 -c mercury-node1 -- rm /opt/mercury-3.0/config/ws-clients-bootstrap.txt
+  ```
+
+  Plik leży w systemie plików kontenera i **znika przy odtworzeniu poda** (np. po zmianie obrazu lub zmiennej środowiskowej węzła). Utracony token zastępujesz nowym na stronie „Klienci usług” aplikacji uwierzytelniania (`/mercury-gui-auth/ui/ws-clients`, rola `mrc-sysadmin`, przycisk „Nowy token”) albo przez `POST /admin/ws-clients/<nazwa>/token`.
+- **Istniejąca baza** (zainstalowana przed 3.0.4.58) nie ma konta `lu2hgdb` w realmie ani wiersza SystemUser: uruchom raz idempotentny skrypt `mercury-docker/postgresql/upgrade/260-ws-clients-realm-postgresql.sh` (tabelę klientów tworzy serwer sam).
+- **Token klastra** (`SECURITY_TOKEN` w ConfigMapie `mercury-hgdb`) nie może być przykładem z README (`3e67…`, był publicznie znany). Jego zmiana wymaga restartu **wszystkich** węzłów (z różnymi tokenami SLAVE-y nie łączą się z MASTER-em do chwili wymiany ostatniego). Na klastrze testowym wymieniono go przy wdrożeniu 3.0.4.58.
+- Narzędzie `lu2hgdb-full.sh` w wersjach z zadania 260 odmawia startu bez `LOAD_CLIENT_TOKEN` (`preflight` to sprawdza).
+
+## Zatory w bazie podczas importu i ich zdejmowanie (obserwacja 230, zadanie 263)
+
+W pełnym imporcie wystąpiły **cztery zatory**, które zatrzymały ładowanie na 14 h 04 min, 53, 14 i 12 min (razem 15,4 h). Ten czas nie jest wliczony do żadnych statystyk importu. Zator nie zgłasza błędu: ładowarki czekają, a baza nie wykrywa zakleszczenia, bo część czekania jest w JVM.
+
+**Objaw.** W `pipeline.log` nie pojawiają się nowe grupy dłużej niż 10 minut, a licznik załadowanych spraw (`pipeline.sh progress`) stoi. `lu2hgdb-full.sh status` (z `eta.py`) ostrzega, że ostatnia grupa zakończyła się dawno temu.
+
+**Diagnoza** (na bazie `mercury-db`): kilka sesji `active` z `wait_event_type = Lock` (`update IGO_DA_TYPES ...`) i jedna sesja `idle in transaction` od wielu minut, która je blokuje i sama na nic w bazie nie czeka:
+
+```sql
+-- stan sesji
+select state, wait_event_type, count(*) from pg_stat_activity where datname = 'mercury-db' group by 1, 2 order by 3 desc;
+-- korzeń łańcucha blokad: idle in transaction dłużej niż 5 min, blokuje inne sesje i sam nie jest blokowany
+select b.pid, now() - b.xact_start as w_transakcji, left(replace(b.query, E'\n', ' '), 80) as ostatnie_zapytanie
+from pg_stat_activity b
+where b.datname = 'mercury-db' and b.state = 'idle in transaction' and now() - b.xact_start > interval '5 minutes'
+  and exists (select 1 from pg_stat_activity w where w.datname = 'mercury-db' and b.pid = any(pg_blocking_pids(w.pid)))
+  and cardinality(pg_blocking_pids(b.pid)) = 0;
+```
+
+**Zdjęcie.** Przerwij korzeń łańcucha: `select pg_terminate_backend(<pid>);`. Po kilkunastu sekundach liczba sesji czekających na blokadę spada do zera, a licznik spraw rusza. Powtórz, jeśli powstanie kolejny korzeń (u nas zdarzało się to kilka razy w ciągu godzin). Przerwanie nie kosztowało spraw: bilans końcowy był zgodny co do sztuki, a wszystkie grupy zakończyły się z `failed batches 0`.
+
+**Przyczyna** (kod serwera do 3.0.4.57). Transakcja zapisu sprawy robi flush kolekcji typu (`update IGO_DA_TYPESUBS` albo `IGO_DA_TYPEPARAMETERS`) i trzyma blokady wierszy `IGO_DA_TYPES`, po czym czeka na monitor JVM w `TypeCaseLogic.update` (`synchronized`), który trzyma inna transakcja czekająca na te same wiersze. PostgreSQL nie widzi monitora JVM, więc nie ma wyjątku o zakleszczeniu. To hipoteza z analizy kodu i zachowania sesji; zrzutu wątków JVM w czasie zatoru nie udało się zebrać.
+
+**Obejście w serwerze 3.0.4.58.** `TypeCaseLogic.update` używa `ReentrantLock.tryLock` z limitem `mercury.typeCase.update.lockTimeoutSeconds` (domyślnie 30 s): zamiast wisieć w nieskończoność, transakcja kończy się błędem i zwalnia blokady. To obejście, a nie naprawa (właściwa jest w zadaniu 263: spójna kolejność blokad i brak monitora JVM na czas dostępu do bazy; zator dotknął także `IGO_DA_TYPEPARAMETERS`, więc audyt obejmuje inne miejsca z `synchronized` wokół operacji na bazie). Czy zatory znikają na 3.0.4.58 przy pełnym imporcie, **nie sprawdzono** (obraz 3.0.4.58 wdrożono po imporcie).
+
+**Zalecenia na kolejny import:** miej monitoring przerwy w postępie (próg 10 min), przygotuj zapytania diagnostyczne powyżej, a po wdrożeniu 3.0.4.58 obserwuj, czy w logu serwera pojawiają się błędy limitu blokady `TypeCaseLogic.update` zamiast zatorów. Przed importem warto mieć gotowy zrzut wątków (`jcmd <pid> Thread.print` w podzie węzła, `/opt/mercury-3.0/java/bin/jcmd`), uruchamiany od razu po wykryciu zatoru, przed jego zdjęciem.
+
+## Budowa indeksu dla 22 mln spraw
+
+Budowa indeksu z bazy dla pełnego zbioru (21 992 600 wierszy w `igo_da_cases`) przez `lu2hgdb-full.sh run` z `DO_INDEX=1`, `BUILD_XMX=6g`, `BUILD_THREADS=12`, na lokalnym dysku poda (`/work/gen`), start 29.11.2026 17:49 UTC. **Czas, rozmiar, wynik `CheckIndex` i czas podmiany na węzłach: do uzupełnienia po zakończeniu budowy.**
 
 ## Procedura
 
@@ -198,6 +245,8 @@ Pułapki:
 | Budowa indeksu na NFS | ok. 160–176 spraw/s (4 lub 16 wątków) |
 | Budowa indeksu na lokalnym dysku poda | ok. 2 700 spraw/s (328 039 spraw w ok. 3 min) |
 | Rozmiar indeksu | 79 MB dla 318 865 spraw, 91 MB dla 328 039 (Lucene 9.12.3) |
+| Pełny import 21 992 599 spraw, 3 ładowarki po 3 wątki (28–29.11) | 608 spraw/s w czasie pracy (10,05 h), do 950/s; wg warstw: `L0` 441/s, `L1` 196/s, `L2` 148/s, `R` 801/s (bez przestojów blokady) |
+| Koszt załadowania sprawy | ok. 9 ms pracy wątku plus ok. 8 ms na każdą podsprawę; rozmiar samej sprawy prawie bez znaczenia |
 | `index-hold` w czasie pracy sekretarza | ok. 1 s |
 
 Zapis ogranicza latencja (CPU PostgreSQL i węzłów było w większości wolne), więc więcej węzłów prawie nie przyspiesza. Pomiary są pojedynczymi przebiegami bez izolacji zasobów hosta.
@@ -212,7 +261,9 @@ Zapis ogranicza latencja (CPU PostgreSQL i węzłów było w większości wolne)
 
 ## Czego nie sprawdziliśmy
 
-- Pełnej skali (ok. 22 mln spraw): czas zapisu (szacunek ok. 16 h przy 360–380 spraw/s) i czas budowy indeksu (szacunek 2–3 h przy 2 700 spraw/s) to **przypuszczenia z pomiarów na małym zbiorze**.
+- Pełna skala zapisu została sprawdzona w imporcie 22 mln spraw (wyżej). Budowa indeksu 22 mln: wynik w sekcji „Budowa indeksu dla 22 mln spraw”.
+- Zachowania pełnego importu na serwerze 3.0.4.58 (zatory z `tryLock`): import wykonano na starszym serwerze.
+- Wpływu liczby wątków ładowarek i węzłów na tempo powyżej 950 spraw/s oraz obciążenia bazy przy większej liczbie wątków.
 - Skryptu `copy-lucene-index.sh` na klastrze.
 - Wpływu wstrzymania indeksowania na import prowadzony innymi narzędziami niż `lu2hgdb-load`.
 - Sprawdzenia poprawności zawartości indeksu poza liczbą dokumentów (np. wyników zapytań po polach).

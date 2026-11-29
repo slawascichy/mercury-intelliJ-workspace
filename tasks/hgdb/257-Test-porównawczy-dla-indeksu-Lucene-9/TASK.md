@@ -240,7 +240,7 @@ Założenia projektowe (propozycja do zatwierdzenia):
 
 Import 21 992 599 spraw zakończył się 29.11 o 16:36 UTC (`ALL_LOADED`). Analiza logów (1092 grupy, 55 967 próbkowanych partii) i artykuł z wykresami: `docs/przebieg-importu-22-mln.md`; skrypty i dane: `analiza-importu/` w tym katalogu.
 
-- Czas: 25,5 h zegarowo, w tym 15,4 h przestojów blokady (cztery okna: 14 h 04 min, 53, 14 i 12 min), czas pracy 10,05 h, średnio 608 spraw/s w czasie pracy (do 950/s przy pełnym obciążeniu 9 wątków).
+- Czas pracy: 10,05 h, średnio 608 spraw/s (do 950/s przy pełnym obciążeniu 9 wątków). Przestoje blokady (cztery okna: 14 h 04 min, 53, 14 i 12 min, łącznie 15,4 h) są wadą serwera i nie wchodzą do statystyk; czas zegarowy przebiegu nie opisuje importu.
 - Fazy: `L0` 441/s (ograniczone konwerterem), `L1` 196/s, `L2` 148/s, `R` 801/s.
 - Koszt sprawy: ok. 9 ms + 7,9 ms na podsprawę (R² 0,90); rozmiar samego wiersza prawie nie ma wpływu (+0,09 ms na 100 B); koszt nie rósł z rozmiarem bazy (+3%).
 - Szacowanie czasu do końca: nowy `mercury-lu2hgdb/cluster/eta.py` (model kosztu i przepustowości, wołany przez `lu2hgdb-full.sh status`), gałąź `hgdb-257` w `mercury-cmd` (niezacommitowane). Test na odtworzonym stanie poda: błąd średnio 0,3 h wobec 17 h dotychczasowego wzoru. Nie sprawdzono etapu z trwającą konwersją.

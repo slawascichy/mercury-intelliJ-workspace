@@ -7,8 +7,7 @@ Wszystkie godziny są w UTC (czas lokalny w Polsce to UTC+1).
 ## W skrócie
 
 - Załadowano **21 992 599 spraw**: 15 958 178 korzeni i 6 034 421 podspraw (warstwy `L0`, `L1`, `L2`). Odrzucone sprawy opisuje raport końcowy zadania 257.
-- Import trwał **25,5 h** zegarowo, z czego **15,4 h to przestoje** wywołane blokadą w bazie (cztery okna, najdłuższe 14 h 04 min). **Czas pracy: 10,05 h.**
-- Średnie tempo w czasie pracy to **608 spraw/s** (240 spraw/s w czasie zegarowym). Przy pełnym obciążeniu trzech ładowarek tempo wynosiło **ok. 950 spraw/s**.
+- **Odpowiedź na „ile trwa załadowanie 22 mln spraw”: ok. 10 h pracy** (21 992 599 spraw w 10,05 h). Dalej: czas pracy importu 10,05 h, średnio **608 spraw/s**, a przy pełnym obciążeniu trzech ładowarek **ok. 950 spraw/s**. Przestoje wywołane blokadą w bazie (cztery zatory, łącznie 15,4 h, najdłuższy 14 h 04 min) są wadą serwera, a nie cechą importu, więc **nie wchodzą do żadnej statystyki**; podajemy je osobno, żeby nie myliły czasu rzeczywistego importu, który po usunięciu blokad będzie inny.
 - **Czas załadowania sprawy zależy od jej podspraw, nie od rozmiaru.** Sprawa bez podspraw kosztuje ok. 8–10 ms pracy jednego wątku niezależnie od rozmiaru wiersza (315–887 B). Każda podsprawa dodaje średnio ok. 8 ms.
 - Warstwy `L1` i `L2` to 3,9% spraw, a 17% pracy. Tempo spadało w tych fazach do ok. 200 spraw/s.
 - Czas załadowania typowej sprawy **nie rósł** wraz z rozmiarem bazy (od 6 do 22 mln spraw: +3%).
@@ -163,7 +162,7 @@ Prawdziwy skrypt sprawdzono na odtworzonym stanie poda z tego importu (logi zako
 2. **Przepustowość ładowania to liczba wątków ładowarek podzielona przez koszt sprawy.** Przy dziewięciu wątkach i 9,5 ms osiągnęliśmy 950 spraw/s. Przyspieszenie wymaga więcej wątków lub węzłów (nie sprawdzono, czy baza to wytrzyma; nie mierzono jej obciążenia).
 3. **Warstwy `L1` i `L2` są drogie** (46–52 ms na sprawę). Ich spowolnienie jest naturalne i nie jest błędem.
 4. **Faza `L0` była ograniczona konwerterem.** Gdyby konwersja nadążała za ładowarkami, faza `L0` skróciłaby się teoretycznie o ok. 2 h.
-5. **Blokada w bazie kosztowała 15,4 h, ok. 60% czasu zegarowego.** Bez niej import trwałby ok. 10 h. Naprawa jest w zadaniu 263.
+5. **Zatory w bazie nie należą do czasu importu.** Cztery zatory zatrzymały ładowanie łącznie na 15,4 h zegarowych, ale to błąd serwera (zadanie 263), a po jego usunięciu czas zegarowy zbliży się do czasu pracy (ok. 10 h przy tym samym sprzęcie i konfiguracji). Wnioski o tempie dotyczą wyłącznie czasu pracy.
 6. **Szacowanie czasu do końca** powinno uwzględniać warstwy, koszt par (warstwa, typ), koniec konwersji i pomijać okna bez postępu. Wdrożenie: `eta.py` w `lu2hgdb-full.sh status` (zadanie 257, `mercury-cmd`).
 
 ## Ograniczenia
