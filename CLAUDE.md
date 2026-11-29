@@ -112,3 +112,23 @@ Kopie robocze są na `F:\mercury-indexes` (szybszy dysk niż `H:`). Nie modyfiku
 Autor: Sławomir Cichy (Sci Software). Wersję komercyjną dystrybuuje IBPM S.A.
 Biblioteki autora używane w projektach (`sccommon`, `ccrto-openapi`, `poi-toolkit`) leżą
 w `D:\workspace\git`, ale nie należą do workspace.
+
+## Dozwolone repozytoria kodu
+
+Tylko te repozytoria można przeglądac w ramach wykonywania zadań. Ścieżki są względne do katalogu `D:\workspace\git`:
+
+`MAIN_DIR=D:\workspace\git`
+
+- ${MAIN_DIR}\bpm-security-provider
+- ${MAIN_DIR}\ccrto-openapi
+- ${MAIN_DIR}\poi-toolkit
+- ${MAIN_DIR}\sccommon
+- ${MAIN_DIR}\scisoftware-webpage\docusaurus-hgdb
+- ${MAIN_DIR}\mercury-intelliJ-workspace
+- ${MAIN_DIR}\mercury-lib
+- ${MAIN_DIR}\mercury
+- ${MAIN_DIR}\hgdb-client-open
+- ${MAIN_DIR}\mercury-client
+- ${MAIN_DIR}\mercury-cmd
+- ${MAIN_DIR}\mercury-docker
+- ${MAIN_DIR}\hgdb-grafana-datasource

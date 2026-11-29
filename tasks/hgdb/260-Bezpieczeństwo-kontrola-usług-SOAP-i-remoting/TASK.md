@@ -120,3 +120,69 @@ Powiązania: zadanie 217 (reprezentowanie użytkowników w REST i GUI), zadanie 
 - **Tryb współdzielonych typów** (zmiana definicji typu podrzędnego, aby przepinać `IGO_DA_TYPESUBS`): 99 z 100 zapisów kończyło się `TypeCodeUniqueConstraintUpdateException`, więc scenariusz nie dochodził do ścieżki błędu; tryb usunięty z testu.
 - **Wniosek:** dowodem działania poprawki są testy jednostkowe `TypeCaseLogicUpdateLockTest` (model odwrócenia blokad, 4 testy) oraz analiza zrzutu wątków z klastra. Realne odtworzenie wymaga obciążenia typu „import w układzie `refs`” (ładowarka `lu2hgdb-load` na kompozycji, wiele typów w warstwie L1); do wykonania po imporcie lub na osobnym środowisku. Zostaje test jako test dymny: współbieżne zapisy nowych typów nie zawieszają się.
 - **Uwaga o danych testowych:** predefiniowany `SystemUser` `admin` (id -2) kolidował z użytkownikiem `admin` z `mercury-mock/.../tSystemUser.csv`; wiersz testowy (id 1) przemianowano na `mockadmin` (klucze obce spraw testowych bez zmian).
+
+### Etap 5 (konfiguracja i inicjalizacja), stan 2026-11-29
+
+**Zrobione (gałęzie `hgdb-260`, niezacommitowane, nic nie uruchomione na serwerze):**
+
+- Usunięto `mercury.remote.security.enabled` z konfiguracji: `mercury-docker` (`mercury-3.0/docker-init-config/config/mercury.properties`), `mercury-cmd` (`system-config-sample/linux/config/mercury.properties` i `README.txt`), `mercury` (`test-mercury.properties` w 3 profilach dla `mercury-ws-server` i `mercury-srv-slave`). Testy dalej używają pary `cxf`/`secret` jako tokenu klastra.
+- Klient OAuth realmu dla weryfikacji kontekstu: `mercury.ws.security.oauthClientId` i `...oauthClientSecret` w Docker `mercury.properties` (domyślnie `GIUPortalClient`, jak w CMIS), z nadpisaniem zmiennymi `WS_OAUTH_CLIENT_ID` i `WS_OAUTH_CLIENT_SECRET` w `mercury-server.sh`; w przykładowej konfiguracji pakietu z placeholderem sekretu.
+- Token klastra bez wartości domyślnej:
+  - kompozycje (`mercury-hgdb.env` ×3): `SECURITY_TOKEN=` (puste); `mercury-server.sh` odmawia startu przy pustym tokenie i przy `CHANGE_ME`; nowy skrypt `mercury-docker/bin/generate-security-token.sh` (`--env` wypisuje linię do `.env`);
+  - Helm (`mercury-single-node` i `mercury-three-node-cluster`): `credentials.securityToken: ""`, helper `mercury.securityToken` generuje losowy token (64 znaki) przy pierwszej instalacji i zachowuje go przy `upgrade` (lookup ConfigMapu `mercury-hgdb`); `helm template` renderuje poprawnie; token działającego klastra `mercury-cluster` pozostanie po `upgrade`;
+  - przykładowa konfiguracja pakietu: placeholder `ZMIEN_NA_LOSOWY_TOKEN_KLASTRA` zamiast stałej wartości; README kompozycji i `charts/README.md` zaktualizowane.
+- Lokalne pliki `.env` (poza gitem) w katalogach kompozycji mają jeszcze stary token; nie ruszone.
+
+**Zostaje do zrobienia:**
+
+1. **Klienci startowi** (`admin`, `lu2hgdb-load` z kontem `lu2hgdb`, tokeny generowane i pokazywane raz): wymaga warstwy logiki `WsClientLogic` w `mercury-srv` (identyfikator z `MSequenceDAO` dla `WsClientSeq`, hasz SHA-256, transakcja `commonData`) i mechanizmu inicjalizacji przy starcie; ta sama logika służy endpointowi administracyjnemu (etap 6). Decyzja do podjęcia: gdzie token startowy ma być pokazany (plik 0600 w katalogu konfiguracji, log jednorazowo, wyjście skryptu).
+2. Skrypt aktualizacji istniejących baz (`INSERT` użytkownika realmu `lu2hgdb`, `SystemUser` `lu2hgdb` i `admin`) oraz tabeli `COM_WS_CLIENTS` na bazach bez `hbm2ddl=update`.
+3. Pakiet instalacyjny `mercury-cmd`: generowanie tokenu klastra przy instalacji (dziś tylko placeholder w przykładzie) i opis w README pakietu.
+4. Klienci: `hgdb-client-open`, `mercury-cmd`, `lu2hgdb-load` (etap 7).
+
+### Etap 5, klienci startowi (2026-11-29): zrobione
+
+- `WsClientLogic` (`mercury-srv`, `org.mercury.logic.common`, `@Service`, transakcje `commonData`): `create` (token losowy 256 znaków zwracany jednorazowo, w bazie tylko SHA-256), `ensureClient`, `regenerateToken`, `setActive` (odwołanie i przywrócenie), `update`, `list`. Identyfikator = `MAX(id)+1` (`IWsClientDAO.findMaxId`); równoczesne utworzenie w dwóch węzłach może dać naruszenie klucza głównego (powtórzyć). `WsClientTokens` przeniesiony do `mercury-srv` (współdzielony z `WsClientAuthenticator`). `WsClientSeq` usunięty (nieużywany; był już w commicie autora).
+- `WsClientBootstrap` (`mercury-ws-app`, bean w `webService.xml`): przy starcie (kontekst główny, jeden raz) tworzy klientów z `mercury.ws.security.bootstrapClients` (`nazwa:konto[,nazwa:konto]`); token trafia **jednorazowo do pliku 0600** (`mercury.ws.security.bootstrapTokensFile`, domyślnie `ws-clients-bootstrap.txt` obok pliku z `-Dmercury.config.file`), a do dziennika tylko informacja o utworzeniu klienta i ścieżka (bez tokenu). Istniejących klientów pomija. Błąd nie zatrzymuje startu. W Docker `mercury.properties`: `admin:admin,lu2hgdb-load:lu2hgdb`.
+- Kompiluje się (`mvn -o compile`). **Nie uruchomione**; wymaga testu na kompozycji (tabela `COM_WS_CLIENTS` z `hbm2ddl=update`, konto `lu2hgdb` w realmie, odczyt pliku z tokenami).
+
+### Klient `hgdb-client-open` (przegląd 2026-11-29, gałąź `hgdb-260`)
+
+**Ustalenia.** Klient wysyła poświadczenia tak jak wymaga serwera: dla `/remoting` nagłówek `Authorization: Basic base64(nazwa:token)` (`BasicHttpInvokerRequestExecutor`, moduł `hgdb-ws-client-cxf`, konfiguracja `<instancja>.ws.security.identifier` i `.token` w `hgdb-multi-client`), dla SOAP `UsernameToken` z hasłem tekstem (`SOAPClientServiceFactory` + `WSSEUsernameTokenCallback`). Protokół się nie zmienił: nazwa klienta to dawny identyfikator, a token klienta to dawne hasło. Zmiany wymagały trzy rzeczy:
+
+1. flaga `<instancja>.ws.security.enabled` (klient bez niej nie wysyłał poświadczeń; serwer jest teraz zawsze zabezpieczony, więc taki klient dostawał błąd HTTP 401 bez jasnej przyczyny);
+2. `BasicHttpInvokerRequestExecutor` przy pustym identyfikatorze lub tokenie po cichu pomijał nagłówek;
+3. domyślne poświadczenia `cxf` i `secret` (`ClientConfigParams`, `ClientAuthConstants`, test `SimpleClientTest`).
+
+**Zrobione (kompiluje się: `mvn -o test-compile`, testów nie uruchamiano).**
+- Usunięte `WS_DEFAULT_IDENTIFIER`, `WS_DEFAULT_TOKEN`, `WS_REMOTE_SECURITY_ENABLED_PROP`, `WS_SECURITY_ENABLED_PROP` i `isRemoteSecurityEnabled`; wykonawca `/remoting` jest zawsze ustawiany.
+- `getBasicHttpInvokerRequestExecutor(instancja)` rzuca `IllegalStateException` z nazwami brakujących właściwości, gdy nazwa klienta lub token jest pusty; `BasicHttpInvokerRequestExecutor.prepareConnection` też odmawia przy braku poświadczeń zamiast pomijać nagłówek.
+- Przykładowe konfiguracje testowe (`sample/test-mercury.properties`, `sample/test.properties`) bez `*.ws.security.enabled` i z placeholderami `nazwa-klienta` i `token-klienta`; `SimpleClientTest` wymaga właściwości zamiast domyślnych wartości.
+- Dokumentacja (docusaurus, gałąź `hgdb-260`, en i pl): `Mercury_transfer` (konfiguracja `source` i `target` bez `enabled`, nazwa i token klienta) i `Mercury_DB_configuration` (para klastra bez domyślnych, `oauthClientId` i `oauthClientSecret`, `bootstrapClients`, `cache.seconds`; usunięte `mercury.remote.security.enabled`).
+
+**Uwagi i ryzyka.**
+- **Wersje:** `mercury-cmd` zależy od wydanych wersji klienta (`3.4.28.45`), więc `mercury-transfer`, `lu2hgdb-load` i pozostałe narzędzia zobaczą zmianę dopiero po wydaniu `hgdb-client-open` i podniesieniu wersji w `mercury-cmd`. Do tego czasu konfiguracje z `*.ws.security.enabled` są po prostu ignorowane, ale klient bez tokenu klienta lub klastra dostanie odmowę.
+- **Kontekst:** klient nie buduje `Context`; aplikacja podaje go sama. Od teraz `userName` i `userRoles` muszą mieścić się w regułach 217 dla konta klienta (rola `mrc-useradmin` do reprezentowania innych użytkowników, role w grupach i rolach z realmu). Dla `lu2hgdb-load` to konto `lu2hgdb` z rolą `mrc-admin`.
+- **RMI:** klient ma też `<instancja>.rmi.security.identifier` i `.token` (`RmiServiceExporter`); kanał RMI jest poza zakresem 260 i bez zmian.
+- **Projekty zamrożone** (`mercury-client`, `bpm-security-provider`): bez zmian (decyzja autora 2026-11-29). Nie były przeglądane i poza zakresem zadania 260.
+- Nazwa pliku `spring-remoting-no-auth.xml` w `hgdb-ws-client-cxf` jest myląca: konfiguruje ten sam wykonawca z poświadczeniami (nie zmieniano).
+
+### Etap 6 (endpoint administracyjny i GUI), stan 2026-11-29
+
+**Zrobione (kompiluje się, niczego nie uruchomiono w przeglądarce ani na serwerze):**
+
+- `WsClientAdminController` (`mercury-ws-app`, `/admin/ws-clients`, rola `mrc-sysadmin` w `web.xml` i sprawdzana w kontrolerze, nagłówek `X-Requested-With`): `GET` lista (bez skrótów tokenów), `POST` utworzenie (token w odpowiedzi jeden raz), `POST {name}/token` (nowy token), `POST {name}/revoke` i `{name}/restore`, `POST {name}/update` (data ważności i opis), `POST cache/invalidate` (czyszczenie pamięci podręcznej uwierzytelniania w tym węźle). Po zmianie czyści pamięć w węźle, który odpowiedział; pozostałe węzły przez TTL (`mercury.ws.security.cache.seconds`) albo wywołanie `cache/invalidate` na każdym węźle (robi to strona).
+- `mercury-gui-auth`: sekcja `WS_CLIENTS` (`/ui/ws-clients`, rola `mrc-sysadmin`), `WsClientsController`, strona `ws-clients.jsp` (lista klientów, formularz nowego klienta, odwołanie, przywrócenie, nowy token, jednorazowy token z ostrzeżeniem), teksty `wsclients.*` i `section.ws-clients.*` po angielsku i polsku (`AuthAdminMsg`, `AuthAdminMsg_pl` oraz źródła `*_utf8`). Teksty de, es, fr, ko do uzupełnienia (przechodzą na język domyślny).
+- Przeglądarka woła `/mercury-ws-app/admin/ws-clients` jak w odświeżaniu konfiguracji OAuth; po każdej zmianie czyści pamięć podręczną we wszystkich węzłach z listy `/admin/oauth-refresh/nodes`.
+
+**Do sprawdzenia na żywo:** czy `@RestController` w pakiecie `org.mercury.rest.server.actions.oauth` jest wykrywany (ten sam pakiet co `OAuthRefreshPanelController`), czy `@RequestParam` w kontrolerze działa z `application/x-www-form-urlencoded`, wyświetlanie strony (JSP), logowanie rolą `mrc-sysadmin`.
+
+### Etap 7 (klienci i dokumentacja), stan 2026-11-29 (po wydaniach: mercury 3.0.4.56, hgdb-client-open 3.4.32.56.1)
+
+**Zrobione (nic nie uruchomione):**
+
+- `mercury-cmd` (gałąź `hgdb-260`; wersje w `pom.xml` podniósł autor: lib 3.0.4.32, serwer 3.0.4.56, klient 3.4.32.56.1): Java bez zmian (nie używa usuniętego API klienta); usunięte `*.ws.security.enabled` z `transfer.properties`, `system-config-sample/linux/config/commandLine.properties`, `README.txt`, README `mercury-transfer`; zakodowany w repozytorium token klastra zastąpiony placeholderami (`nazwa-klienta`, `token-klienta`).
+- `lu2hgdb` (`mercury-lu2hgdb/cluster`): ładowarka używa **tokenu klienta** `lu2hgdb-load` (zmienne `LOAD_CLIENT_NAME` i `LOAD_CLIENT_TOKEN` w `run.env`, przechowywane w `/work/secret.env` 0600; `LOAD_CLIENT_TOKEN` wymagane; `preflight` sprawdza jego obecność), a nie tokenu klastra z `mercury.properties` węzła; bez `target.ws.security.enabled`. README uzupełnione. Konto `lu2hgdb` z rolą `mrc-admin` jest potrzebne dla `KEEP_DATES`.
+- Docusaurus (gałąź `hgdb-260`): nowa strona `005_Configuration/Service_clients.mdx` (en i pl): token klastra, klienci, GUI i endpoint, klienci startowi, role (reguły 217), konfiguracja aplikacji klienckiej, aktualizacja; plus wcześniej `Mercury_transfer` i `Mercury_DB_configuration`.
+
+**Zostaje:** skrypt aktualizacji istniejących baz (INSERT-y realmu i `SystemUser`, tabela `COM_WS_CLIENTS` bez `hbm2ddl=update`), generowanie tokenu klastra w pakiecie instalacyjnym `mercury-cmd`, testy z `test.properties` (profil `scichy`, `scichy-test`), tłumaczenia komunikatów (`de`, `es`, `fr`, `ko` w `mercury-gui-auth`, robi je projekt lokalizacji), obrazy i **test na kompozycji**.
