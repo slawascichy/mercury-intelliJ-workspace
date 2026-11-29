@@ -59,3 +59,5 @@ To **niespójność zasady synchronizacji**, a nie błąd jednej linii: dwa mech
 - Klaster `mercury-cluster` jest zajęty importem (zadanie 257): bez zmian i testów na nim do jego końca; testy lokalnie i na kompozycji.
 - Przed pracą na pojedynczych modułach `mercury` uprzedzić autora o `mvn clean install -Dmaven.test.skip` (snapshoty).
 - Testy integracyjne wyłącznie na bazie `mercury-db-test` (profil `scichy-test`); testy czyszczą bazę.
+
+- 2026-11-29 16:58: kolejny zator na klastrze (import 257): sesja 27767 `idle in transaction` od 14 min (`update IGO_DA_TYPESUBS`) blokowała dwie aktywne (`update IGO_DA_TYPES`); przerwana `unlock.sh` (zgodnie z wcześniejszym poleceniem autora), po 25 s 0 oczekujących, postęp 21 126 806 → 21 145 933. Klaster nadal bez poprawki `tryLock`.
