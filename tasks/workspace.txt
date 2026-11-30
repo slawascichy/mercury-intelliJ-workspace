@@ -183,9 +183,9 @@ hgdb:
    D241-Weryfikacja-obserwacji-po-wykonaniu-zadania-236
    D245-Błędy-stron-statycznych-html
    D256-Upgrade-Terracotta-do-wersji-obsługiwanej-przez-Java-17
->257-Test-porównawczy-dla-indeksu-Lucene-9
+W257-Test-porównawczy-dla-indeksu-Lucene-9
    D260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting
-263-Bloakada-TypeCaseLogic.update
+>263-Bloakada-TypeCaseLogic.update
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli

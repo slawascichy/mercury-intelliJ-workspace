@@ -93,7 +93,29 @@ where b.datname = 'mercury-db' and b.state = 'idle in transaction' and now() - b
 
 ## Budowa indeksu dla 22 mln spraw
 
-Budowa indeksu z bazy dla pełnego zbioru (21 992 600 wierszy w `igo_da_cases`) przez `lu2hgdb-full.sh run` z `DO_INDEX=1`, `BUILD_XMX=6g`, `BUILD_THREADS=12`, na lokalnym dysku poda (`/work/gen`), start 29.11.2026 17:49 UTC. **Czas, rozmiar, wynik `CheckIndex` i czas podmiany na węzłach: do uzupełnienia po zakończeniu budowy.**
+Budowa indeksu z bazy dla pełnego zbioru (21 992 600 wierszy w `igo_da_cases`) przez `lu2hgdb-full.sh run` z `DO_INDEX=1`: `generate-lucene Case` w podzie runnera na jego lokalnym dysku (`/work/gen`), 12 wątków, `-Xmx3g`, serwer 3.0.4.58 (Lucene 9.12.3), baza PostgreSQL w tym samym klastrze, węzły bezczynne z wstrzymanym indeksowaniem.
+
+| Co | Wynik |
+| :--- | :--- |
+| Czas budowy | **4 802 s (1 h 20 min)**, 29.11.2026 17:49–19:09 UTC |
+| Tempo | ok. **4 580 dokumentów/s** (21 992 600 / 4 802 s), szybciej niż 2 700/s z pomiaru na 328 tys. spraw |
+| Liczba dokumentów | 21 992 600 (równa liczbie wierszy w `igo_da_cases`), 0 usuniętych |
+| Rozmiar indeksu | **5 384 MB (ok. 5,3 GB)**, 25 segmentów (dla porównania indeks źródłowy INEA w Lucene 7 miał 6 953 MB, ale zawierał pola tylko zindeksowane) |
+| Kontrola `CheckIndex` | 25 s, „No problems were detected with this index” |
+| Wzrost katalogu w czasie | ok. 60–80 MB/min, bez przerw |
+| Pamięć | `-Xmx3g` wystarczyło (`BUILD_XMX=6g` w `run.env` nie zadziałało, bo `config.env` poda powstał w `setup` wcześniej niż zmiana; budowa i tak przeszła na 3 GB) |
+
+Tempo na tym zbiorze było więc dwa razy większe niż szacunek z małego zbioru. Przypuszczalnie przyczyną są dane (krótkie dokumenty, tylko pola `stored`) i 12 wątków przy lokalnym dysku; nie sprawdzano, co jest wąskim gardłem.
+
+Po zbudowaniu skrypt obciął bufory, zatrzymał węzły, podmienił katalog `Case` na wolumenach NFS (stary indeks jako `Case.old-full`) i uruchomił węzły ponownie.
+
+| Co | Wynik |
+| :--- | :--- |
+| Kopia indeksu na trzy wolumeny NFS (3 x 5 384 MB, 167 plików) | **70 s** (19:09:57–19:11:07 UTC), przez `kubectl exec ... tar` w podzie runnera |
+| Start węzłów po podmianie | po restarcie maszyn wirtualnych węzły wstały w kilka minut; przed nim pody czekały w `Init` na dostępność bazy (problem sieci między podami, nie indeksu) |
+| Weryfikacja (`pipeline.sh verify`, zapytanie zakresowe `CaseSearchExtRest/searchByQuery`, `mainCollExecCount`) | node1 **21 992 600**, node2 **21 992 600**, node3 **21 992 600**, czyli tyle, ile wierszy w `igo_da_cases` |
+| Blokada zapisu | każdy serwer trzyma `write.lock` w swoim katalogu `Case`, więc indeks jest otwarty przez serwer (`CheckIndex` na działającym węźle kończy się `Lock held by another program`) |
+
 
 ## Procedura
 
@@ -243,8 +265,8 @@ Pułapki:
 | Zapis, PostgreSQL na dysku lokalnym, 2 węzły | 337 spraw/s (`synchronous_commit=on`), 358 (`off`) |
 | Zapis, 3 węzły, dysk lokalny, `synchronous_commit=off` | 384 spraw/s (362 przy wstrzymanym indeksowaniu) |
 | Budowa indeksu na NFS | ok. 160–176 spraw/s (4 lub 16 wątków) |
-| Budowa indeksu na lokalnym dysku poda | ok. 2 700 spraw/s (328 039 spraw w ok. 3 min) |
-| Rozmiar indeksu | 79 MB dla 318 865 spraw, 91 MB dla 328 039 (Lucene 9.12.3) |
+| Budowa indeksu na lokalnym dysku poda | ok. 2 700 spraw/s (328 039 spraw w ok. 3 min); dla 22 mln spraw ok. 4 580 spraw/s (1 h 20 min) |
+| Rozmiar indeksu | 79 MB dla 318 865 spraw, 91 MB dla 328 039, 5 384 MB dla 21 992 600 (Lucene 9.12.3) |
 | Pełny import 21 992 599 spraw, 3 ładowarki po 3 wątki (28–29.11) | 608 spraw/s w czasie pracy (10,05 h), do 950/s; wg warstw: `L0` 441/s, `L1` 196/s, `L2` 148/s, `R` 801/s (bez przestojów blokady) |
 | Koszt załadowania sprawy | ok. 9 ms pracy wątku plus ok. 8 ms na każdą podsprawę; rozmiar samej sprawy prawie bez znaczenia |
 | `index-hold` w czasie pracy sekretarza | ok. 1 s |
@@ -258,10 +280,11 @@ Zapis ogranicza latencja (CPU PostgreSQL i węzłów było w większości wolne)
 - Skrypty tworzone w Windows mają końce linii CRLF, które psują `bash`: usuń `\r` (`sed -i 's/\r$//' skrypt.sh`).
 - Pody po zmianie obrazu są tworzone od nowa i mogą trafić na innego workera; pliki w `/tmp` poda znikają.
 - Restart kontenera odrzuca zmiany w jego systemie plików (nie łataj jarów w działającym podzie).
+- **`verify` pokazuje `brak` na każdym węźle, a skrypt i tak pisze `GOTOWE`.** To nie jest potwierdzenie indeksu. Przyczyna u nas: plik `commandLine.properties` w podzie runnera nie miał ustawionych `mercury.cmd.rest.clientId` i `mercury.cmd.rest.clientSecret` (konfigurację serwera kopiuje `setup` z `mercury-node1`, a w momencie kopiowania węzeł nie miał tych właściwości; serwer ustawia je przy starcie z `REST_CLIENT_ID` i `REST_CLIENT_SECRET`), więc logowanie OAuth admina dawało `internal_error:Wrong credentials!`. Naprawa: ponownie `lu2hgdb-full.sh setup` (kopiuje aktualną konfigurację z węzła; pod jest tylko konfigurowany, nie odtwarzany) i `pipeline.sh verify`. Wynik `brak` zawsze sprawdzaj ręcznie: `grep rest.client /opt/mercury-3.0/config/commandLine.properties` w podzie.
 
 ## Czego nie sprawdziliśmy
 
-- Pełna skala zapisu została sprawdzona w imporcie 22 mln spraw (wyżej). Budowa indeksu 22 mln: wynik w sekcji „Budowa indeksu dla 22 mln spraw”.
+- Pełna skala zapisu i budowy indeksu została sprawdzona dla 22 mln spraw (sekcje wyżej).
 - Zachowania pełnego importu na serwerze 3.0.4.58 (zatory z `tryLock`): import wykonano na starszym serwerze.
 - Wpływu liczby wątków ładowarek i węzłów na tempo powyżej 950 spraw/s oraz obciążenia bazy przy większej liczbie wątków.
 - Skryptu `copy-lucene-index.sh` na klastrze.

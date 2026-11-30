@@ -61,3 +61,9 @@ To **niespójność zasady synchronizacji**, a nie błąd jednej linii: dwa mech
 - Testy integracyjne wyłącznie na bazie `mercury-db-test` (profil `scichy-test`); testy czyszczą bazę.
 
 - 2026-11-29 16:58: kolejny zator na klastrze (import 257): sesja 27767 `idle in transaction` od 14 min (`update IGO_DA_TYPESUBS`) blokowała dwie aktywne (`update IGO_DA_TYPES`); przerwana `unlock.sh` (zgodnie z wcześniejszym poleceniem autora), po 25 s 0 oczekujących, postęp 21 126 806 → 21 145 933. Klaster nadal bez poprawki `tryLock`.
+
+## Rozszerzenie zakresu (2026-11-29): algorytm identyfikacji typów
+
+Decyzja autora: w tym zadaniu, obok naprawy blokady, zmieniamy algorytm identyfikacji typów, tak by import nie tworzył nadmiarowych wersji (obserwacja 233: 1994 wersje w 92 typach po imporcie 22 mln spraw). **Wersje typów jako nadzbiór pól**, z wyjątkiem metody `initModel` (tam dane testowe klienta mają dać dokładny model, nadmiarowe pola można wyrzucić). Wstępne budowanie pełnych typów w imporcie na razie nie (import ma odwzorowywać rzeczywisty przepływ, a błędy korygować automatycznie); zadanie 193 (porównanie wektorowe) zostaje „not now”, bo deterministyczne reguły (nadzbiór, poszerzanie typu wartości) wystarczą do ograniczenia wersji. Na końcu zadania: ponowny import i ocena obu poprawek (zatory, wersje typów, czas pracy, `DIFFERENT_RESULTS` w `lc`), potem powrót do 257.
+
+Stan wyjściowy do porównania: `tasks/hgdb/257-…/analiza-importu/` (`vers.csv`: pola każdej wersji typu po imporcie, `verdiff.sql`: klasyfikacja przejść, `metrics.json`: czas pracy 10,05 h, 608 spraw/s). Plan prac: `tasks/hgdb/plan-2026-11-30.md`.
