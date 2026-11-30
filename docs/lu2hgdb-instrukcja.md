@@ -155,6 +155,8 @@ Opcje:
 | `--bpm-id-new-id` | zamień `bpmProcessId` każdej sprawy na nową wartość z sekwencji serwera (`--bpm-id-sequence`, `--bpm-id-block`); domyślnie wyłączone |
 | `--keep-dates` | daty utworzenia i ostatniej modyfikacji z nagłówka XML zamiast czasu zapisu (parametr `saveRequestContext.setCustomModifyDate`); serwer 3.0.4.53 lub nowszy honoruje go dla roli `mrc-admin` (loader ją wysyła). Zachowane daty nie mają milisekund |
 | `--skip-last-modification` | bez zapisu do bufora „ostatnio zmienionych spraw” (parametr `saveRequestContext.skipLastModificationRegistry`); historia i indeks działają normalnie. Serwer 3.0.4.49 lub nowszy |
+| `--sequence-interval <n>` | zadanie 263: zamawia u serwera do `<n>` numerów sekwencji na odczyt z bazy na czas ładowania (dyrektywa `saveRequestContext.sequenceInterval`, na żądanie, bez restartu węzła); ze znaną liczbą spraw maleje ku wartości systemowej pod koniec; w `pipeline.sh` sterowane zmienną `SEQUENCE_INTERVAL` (domyślnie `10000`, `0` wyłącza) |
+| `--total-cases <n>` | liczba spraw głównych tej instancji dla `--sequence-interval` (domyślnie liczona z części) |
 | `--rejected-out <plik>` | sprawy odrzucone przez serwer trafiają do pliku (część, partia, wpis, typ, komunikat), a ładowanie idzie dalej: nieudana partia jest zapisywana sprawa po sprawie. Błąd połączenia nadal kończy partię porażką. Bez tej opcji nieudana partia zatrzymuje część |
 | `--max-rejected N` | z `--rejected-out`: po N odrzuconych w jednym uruchomieniu partia kończy się błędem (domyślnie 1000) |
 | `--create-stores <plik>` | zamiast ładowania tworzy magazyny z pliku `Typ=id` (`--analyze` konwertera) przez API serwera |

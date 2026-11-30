@@ -11,7 +11,6 @@
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
-
 ####################
 # GUI
 ####################
@@ -31,8 +30,6 @@ Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 4. Moje faktury
 	021-Integration-Przelicznik-walut-dla-typów-Currency
 	https://github.com/slawascichy/hgdb/issues/021
-
-
 
 ####################
 # Obsługa zadań
@@ -76,7 +73,7 @@ git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-260
+export BRANCH_VERSION=hgdb-263
 git push origin ${BRANCH_VERSION}
 ```
 
