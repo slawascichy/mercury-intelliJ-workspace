@@ -1,6 +1,6 @@
 # [263] Przygotowanie wydania (2026-11-30)
 
-Stan: **przygotowane, niewydane.** Nic nie zostało zacommitowane, otagowane ani wysłane do Nexusa. Kolejność kroków i
+Stan: **wydanie ROBOCZE, zakres zadania niepełny** (zostaje m.in. poszerzanie typów wartości, unikalność typu, prefaza konwertera, test obciążeniowy; zob. TASK.md). Obraz 3.0.4.59 jest w Nexusie, ale nie jest przeznaczony na klaster do czasu zamknięcia zakresu. Niewydane w sensie wdrożenia. Nic nie zostało zacommitowane, otagowane ani wysłane do Nexusa. Kolejność kroków i
 numery poniżej; kroki 2–7 wykonuje autor albo Claude na wyraźne polecenie.
 
 ## Numery wersji
