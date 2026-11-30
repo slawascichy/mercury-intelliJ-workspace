@@ -406,3 +406,25 @@ Wniosek: między węzłami nie powstają duplikaty wersji, jest zawsze jedna wer
 
 **Do wykonania po wydaniu poprawek (1, 2):** wdrożenie `kubectl set image` (jak wyżej) i powtórzenie `run263.sh race` (liczba zakleszczeń i `typecode_pkey` w logu PostgreSQL powinna być 0), z mierzeniem w logu bazy: `kubectl logs deploy/postgres-db --since=30m | grep -c "deadlock detected"`.
 **Sprzątanie danych testowych** (po akceptacji autora): usunięcie spraw, wersji typów, kodów typów, magazynów, powiązań magazyn-typ i grup typów `ClusterSmokeA`, `ClusterRaceA..E` (nie wykonano).
+
+## Test klastrowy na 3.0.4.61 (2026-11-30)
+
+Wdrożenie: `kubectl set image` na `mercury-node1..3`. Poprawki względem 3.0.4.60: definicje sortowane po nazwie, blokady kodów typów w jednej kolejności w transakcji zapisu.
+
+| Typ | Wariant | Spraw | Wersji typu | Duplikaty (wersja, podwersja) | Wiersze „najnowsze” |
+|---|---|---|---|---|---|
+| ClusterRaceF | race 3×1500 | 4500 | 4 | 0 | 1 |
+| ClusterRaceG | race 3×1500 | 4500 | 7 | 0 | 1 |
+| ClusterRaceH | initModel 3×300 | 2700 | 1 | 0 | 1 |
+| ClusterRaceI | visible | 81 | 1 | 0 | 1 |
+
+- Wszystkie ładowarki: `failed batches 0`, rejected 0.
+- Log PostgreSQL od startu testu: `deadlock detected` 0, `typecode_pkey` 0, `parameter_definitions_pkey` 0, błędy widoków 0.
+- Logi aplikacji: `deadlock` 0, `lockTimeout` 0; ponowień po `TypeBasisStaleException` 11/9/6 (node1/2/3), wszystkie zakończone sukcesem.
+- Dane testowe `ClusterSmokeA`, `ClusterRaceA..I` zostają w `mercury-db` do zgody autora na sprzątanie.
+
+## Ponowny import na klastrze (start 2026-11-30 20:59 UTC)
+
+- Czyszczenie: `mercury-node1..3` zatrzymane (`kubectl scale`), baza `mercury-db` usunięta i założona od nowa (schemat: `hbm2ddl=update`), przywrócone z dumpa `igo_adm_roles` (4), `igo_adm_users` (5), `igo_da_typeparameterroles` (2), `igo_da_license_keys` (1); `mercury-ldap`: tokeny OAuth usunięte, konfiguracja i usługi (5/2) zostają; `mercury-common` bez zmian. Kopie: `~/bak263` na masterze (`/tmp/bak263`).
+- Indeksy: zawartość `index/`, `index2/`, `backup/` na `mercury-lucene-1..3` usunięta (po 5,4 GB na wolumen; w `index/` mógł być `Case.old257`), pliki licencji i `*.lucene7` zostają. Terracotta (`ehcache-node1..3`) zrestartowana.
+- Węzły 3.0.4.61, narzędzia 3.1.4.39 (archiwum `lu2hgdb-run-3.1.4.39`), `LOAD_CLIENT_TOKEN` z `bootstrapClients`, `INIT_MODELS=1`, `SEQUENCE_INTERVAL=10000`, 44 fragmenty, `screen` `lu2hgdb` na masterze.
