@@ -69,7 +69,7 @@ Wartość bliska limitu przy zwykłym ruchu oznacza, że trzeba podnieść `max_
 ## Powiązane
 
 - Zadanie 226 (pomiar zapisu na Linuksie): `tasks/hgdb/226-Pomiar-zapisu-na-Linuksie-Tomcat-Terracotta/TASK.md`.
-- Obserwacje 158 i 163 w `docs/obserwacje.md`: wpis w README kompozycji `mercury-docker` i dopasowanie pul (163: zmienne `POSTGRESQL_POOL_*_MAX_TOTAL`).
+- Obserwacje 158 i 163 w `docs/obserwacje_poprawione_stan_na_2026-12-01.md`: wpis w README kompozycji `mercury-docker` i dopasowanie pul (163: zmienne `POSTGRESQL_POOL_*_MAX_TOTAL`).
 - Dokumentacja użytkowa: `docusaurus-hgdb`, strona `Database_connections`.
 
 Źródło: `mercury-docker/mercury-3.0/docker-init-config/apache-tomcat/conf/context.xml.docker-init` i `bin/mercury-server.sh` (pule), kompozycje `mercury-docker/*/docker-compose.yml` (limity), pomiary zadań 226 i 232.

@@ -73,7 +73,7 @@ Kod po zmianie (15 bez nowej wersji, 31 nowych wersji: 25 zmian samego podtypu i
    podtypu. Główne źródła to podtyp z deklaracji żądania oraz definicje globalne (wspólne dla wszystkich typów), z
    kluczem `nazwa#wersja`.
 
-Powiązane: obserwacje 128, 132, 133, 135, 136 w [obserwacje.md](obserwacje.md).
+Powiązane: obserwacja 128 w [obserwacje.md](obserwacje.md) oraz 132, 133, 135, 136 w [archiwum obserwacji](obserwacje_poprawione_stan_na_2026-12-01.md).
 
 ## Jak powtórzyć
 

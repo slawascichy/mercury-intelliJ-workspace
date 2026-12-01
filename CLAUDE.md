@@ -49,11 +49,16 @@ ich utworzenia. Przed oparciem się na nich sprawdź w POM-ach, czy stan się ni
   Java, opis z POM), tabela modułów (moduł, nazwa, pliki Java main/test, pakiety, opis),
   diagram `mermaid` zależności, stos technologiczny, budowanie, na końcu linia `Źródło: …`.
 - Moduły spoza reaktora Maven oznaczaj ⚠️.
-- Spostrzeżenia i propozycje zmian dopisuj do `docs/obserwacje.md` z kolejnym numerem.
+- Spostrzeżenia i propozycje zmian dopisuj do `docs/obserwacje.md` z kolejnym numerem (największy numer z `obserwacje.md`
+  i ze wszystkich archiwów `docs/obserwacje_poprawione_stan_na_<data>.md`, plus 1; numeracja jest ciągła).
   Zrealizowane oznaczaj ✅, zamiast je usuwać. Znacznik ✅ stawiaj na początku **ostatniej kolumny** wiersza
   („Propozycja”), przed jej opisem, a potem data i krótki opis wykonania. Komórki z numerem nie zmieniaj. Nie dodawaj
   kolumny statusu. Obserwację wycofaną (np. wpisaną przez pomyłkę) oznacz ❌ w tym samym miejscu, z datą i powodem wycofania,
   i też jej nie usuwaj. Nowy wiersz dopisuj na końcu odpowiedniej tabeli, z tą samą liczbą kolumn co sąsiednie wiersze.
+- **Archiwizacja obserwacji** (polecenie „archiwizacja obserwacji”, `.claude/commands/archiwizacja-obserwacji.md`): wiersze z ✅
+  i ❌ przechodzą z `obserwacje.md` do nowego pliku `docs/obserwacje_poprawione_stan_na_<data>.md` (numery i treść bez zmian),
+  a w `obserwacje.md` zostają tylko nierozwiązane i rozwiązane częściowo. Robi to `tools/archiwizuj_obserwacje.py`.
+  Odwołania do numerów w plikach `tasks/` są historyczne i nie są poprawiane; numer spoza `obserwacje.md` szukaj w archiwach.
 - Po dodaniu pliku w `docs/` dodaj link w `README.md` (tabela repozytoriów i sekcja „Dokumentacja”).
 - Opisuj tylko to, co da się zweryfikować w POM-ach, kodzie lub README. Wnioski
   niepotwierdzone oznaczaj jako przypuszczenie.

@@ -428,3 +428,34 @@ Wdrożenie: `kubectl set image` na `mercury-node1..3`. Poprawki względem 3.0.4.
 - Czyszczenie: `mercury-node1..3` zatrzymane (`kubectl scale`), baza `mercury-db` usunięta i założona od nowa (schemat: `hbm2ddl=update`), przywrócone z dumpa `igo_adm_roles` (4), `igo_adm_users` (5), `igo_da_typeparameterroles` (2), `igo_da_license_keys` (1); `mercury-ldap`: tokeny OAuth usunięte, konfiguracja i usługi (5/2) zostają; `mercury-common` bez zmian. Kopie: `~/bak263` na masterze (`/tmp/bak263`).
 - Indeksy: zawartość `index/`, `index2/`, `backup/` na `mercury-lucene-1..3` usunięta (po 5,4 GB na wolumen; w `index/` mógł być `Case.old257`), pliki licencji i `*.lucene7` zostają. Terracotta (`ehcache-node1..3`) zrestartowana.
 - Węzły 3.0.4.61, narzędzia 3.1.4.39 (archiwum `lu2hgdb-run-3.1.4.39`), `LOAD_CLIENT_TOKEN` z `bootstrapClients`, `INIT_MODELS=1`, `SEQUENCE_INTERVAL=10000`, 44 fragmenty, `screen` `lu2hgdb` na masterze.
+
+## Przerwany import (2026-12-01 10:00 UTC): eksplozja wersji typów mimo `initModel`
+
+- Start 2026-11-30 21:35 UTC; do zatrzymania załadowano 6,14 mln spraw (27,9%), tempo spadło z ok. 500 do ok. 150 spraw/s (od ok. 02:30 w warstwie R).
+- `igo_da_types`: **5983** wersji (po starcie 91). `FsmAgreement` 3138, `FSMServiceOrderExtendedDetails` 1298, `FsmAcceptanceProtocol` 1123, `SlmAddress` 170, `SlmAppMobileDetails` 120. Przyrost ok. 1400 wersji na godzinę (od 00:56).
+- `FsmAgreement`: wersja 1 z `initModel` ma 8 pól; wersja 2 dokłada `address`@30 i `serviceList`@31 (pól spoza modelu: skaner pomija JSON i relacje); 3137 kolejnych wersji ma identyczny zestaw 10 pól i identyczną sumę kontrolną `980b29f7…`. Każdy zapis zakłada kolejną kopię zamiast trafić w istniejący typ (przyczyna niezbadana; przypuszczenie: identyfikacja nie rozpoznaje typu z polami JSON i relacjami poza modelem).
+- Skutek uboczny: każda nowa wersja bierze blokadę kodu typu (`pg_advisory_xact_lock`) do końca transakcji; w warstwie R trzy ładowarki piszą ten sam typ (`SlmAddress`), więc czekają na siebie (8 sesji na blokadzie, partia 40 spraw ok. 780 ms).
+- Odrzucone przez serwer: 5020 spraw (przyczyny nie zbadane).
+- Dane do analizy: `~/bak263/analiza-typy-20261201.sql` na masterze (`igo_da_types`, `igo_da_typeparameters`, `igo_da_parameter_definitions`, `igo_da_typecode`, `igo_da_store2type`, `igo_da_type2source`).
+- Baza `mercury-db` wyczyszczona jak poprzednio (węzły 3.0.4.61 działają, 9 typów predefiniowanych). Import nie jest uruchomiony; stan poda do `reset` przed następnym startem.
+- Poprawka skanera: typy bez pól nie dostają pliku modelu (`Lu2Hgdb.java`, niezbudowana).
+
+## Przyczyna eksplozji wersji typów (2026-12-01) i poprawka
+
+- **Odtworzenie na klastrze** (`/work/test263/runsub3.sh`, `gensub.py`; typy `ClusterSub*`, jedna ładowarka, jeden wątek, węzeł 1; bez współbieżności): typ z polami prostymi i dwiema relacjami (`address`, `serviceList`), sprawy zapisywane jako korzenie z odwołaniami do podspraw (układ `--layout refs`, ładowarka `--with-ids`). Wyniki: relacje zawsze obecne, pola zmienne: **2 wersje**; pola stałe, relacje raz obecne, raz nieobecne: **18 wersji na 100 spraw**; pola i relacje zmienne: **202 wersje na 300 spraw** (3 różne sumy kontrolne).
+- **Mechanizm:** `TypeCase.copy()` jest płytką kopią (bez parametrów i podtypów). W `CaseBusiness.addParams` lista podtypów jest zerowana (`identifiedType.setSubTypes(null)`), a podtypy powstają w `extractSubType` tylko dla relacji obecnych w żądaniu. Parametry typu nieobecne w żądaniu są przywracane (typ jest nadzbiorem, zasada 5), ich podtypy nie. Sprawa bez relacji daje więc wersję typu z kompletem parametrów, ale bez podtypu, a `TypeCase.sameObjectVersion` wymaga identycznych podtypów (`compareSubTypesList`), więc każda sprawa z inną obecnością relacji tworzy nową wersję (w bazie: 16 wersji z 1 podtypem zamiast 2). Typ `FsmAgreement` w imporcie: 3138 wersji.
+- **Poprawka:** `CaseBusiness.addParams` zapamiętuje podtypy zidentyfikowanego typu przed wyzerowaniem listy, a przy przywracaniu parametru nieobecnego w żądaniu (SUBCASE albo SELECT/SUBCASE) dołącza także jego podtyp (`keepSubTypeOfAbsentRelation`, z zapasowym odczytem z bazy). Skutek uboczny dawnych wersji: nowa wersja bez podtypu nie jest już możliwa.
+- **Test regresji:** `DeclaredTypeScenario` (typ `SubcaseT`, podzbiory pól, relacje jako odwołania, 30 zapisów). Lokalnie (`single.node`) przechodzi też bez poprawki, czyli lokalnie błędu nie odtwarza (wersji stale 2); rozstrzygnie dopiero powtórzenie odtworzenia na klastrze po wdrożeniu poprawki (oczekiwane: 2 wersje typu w wariantach `varyrel` i `vary`).
+- Dlaczego test klastrowy 263 tego nie wykrył: zapisy z relacjami i bez nich nie były w nim mieszane (dane testowe miały same pola proste).
+
+## Weryfikacja poprawki na klastrze (2026-12-01, mercury 3.0.4.62)
+
+Wydanie 3.0.4.62 (pakiet instalacyjny do `mercury-docker-packages`, obraz `ibpm/mercury:mercury-hgdb-3.0.4.62` w Nexusie, `mercury-docker` podbity skryptem `set-versions.sh`), wdrożenie na `mercury-node1..3` przez `kubectl set image`. Powtórzone odtworzenie (`runsub3.sh`, `runsub2.sh`, 300 spraw):
+
+| Wariant | Przed poprawką (3.0.4.61) | Po poprawce (3.0.4.62) |
+|---|---|---|
+| relacje raz są, raz ich nie ma (jedna ładowarka) | 18 wersji na 100 spraw | **2 wersje** |
+| pola i relacje zmienne (jedna ładowarka) | 202 wersje na 300 spraw | **3 wersje** |
+| pola i relacje zmienne, trzy ładowarki naraz | 27 wersji na 900 spraw | **2 wersje** |
+
+Najnowsze wersje mają komplet 2 podtypów. Log PostgreSQL: `deadlock detected` i `_pkey` – 0. Dane testowe `ClusterSub*` zostają w bazie do czyszczenia przed importem.
