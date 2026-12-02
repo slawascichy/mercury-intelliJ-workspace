@@ -13,7 +13,7 @@ definicje są dobierane zbyt luźno (po nazwie, bez typu).
 - Nadawcy (zadeklarowany typ i wartość): `String:abc`, `String:7`, `Text:abc`, `Integer:5`, `Decimal:5.5`,
   `Number:5`, `Boolean:true`. Razem 49 par.
 - Przebiegi: kod przed zmianą (obserwacja 132) i po niej, ta sama baza testowa `mercury-db-test`.
-- Nie badano: `Date`, `DateLong`, `Time`, `Currency`, `Password`, `URL`, `Lob`, list, spraw zależnych, tej samej
+- Nie badano (w macierzy; pole pojedyncze a lista opisuje ostatnia sekcja): `Date`, `DateLong`, `Time`, `Currency`, `Password`, `URL`, `Lob`, list, spraw zależnych, tej samej
   nazwy pola w różnych typach, kilku pól w jednym typie oraz długich wartości `Text`/`String` (od 256 znaków `String`
   jest zamieniany na `TEXT`, a powyżej 4000 znaków wartość trafia do LOB). Wszystkie wartości w macierzy są krótkie.
 
@@ -155,3 +155,35 @@ na INTEGER`). Prognoza przed wdrożeniem zakładała ok. 35 par bez wersji. Dwie
 
 Nie zbadano skutków dla indeksu Lucene i wyszukiwania: definicja `STRING` pochłaniająca wartość liczbową lub logiczną
 nie daje wyszukiwania numerycznego na tym polu. Nie testowano też długich wartości ani typów spoza macierzy.
+
+## Pole pojedyncze a lista (zasada 17, wdrożona 2026-12-02)
+
+Powód: import 22 mln spraw (zadanie 263). Konwerter przesyła to samo pole raz jako pojedynczą wartość (sprawa z jednym dzieckiem), a raz jako
+listę (kilka dzieci). Definicja pola przełączała się wtedy między polem pojedynczym a listą (podsprawy: `SUBCASE` i `SELECT/SUBCASE`), a każde
+przełączenie tworzyło wersję typu (`FSMServiceOrderExtendedDetails`: 454 wersje przy niezmiennym zbiorze pól, 424 z nich w 11 minut warstwy `L2`).
+
+Zasady (decyzja autora), dla wszystkich rodzajów wartości (podsprawy, wartości proste, daty):
+
+1. przychodzi pojedyncza wartość dla nowego pola: od teraz pole jest pojedyncze,
+2. przychodzi lista dla pola pojedynczego: od teraz pole jest listą,
+3. przychodzi pojedyncza wartość dla pola, które jest już listą: pole zostaje listą, a wartość jest listą jednoelementową.
+
+Zawężanie z listy do pola pojedynczego jest zabronione.
+
+| Istniejąca definicja | Przychodzi | Zachowanie |
+|---|---|---|
+| pojedyncza (`SUBCASE`, `STRING`, `INTEGER`, …) | pojedyncza wartość | bez zmian: zasada „lepkiej definicji” (powyżej) |
+| pojedyncza | lista | poszerzenie do listy (`SELECT`, dla podspraw `SELECT/SUBCASE`): jedna nowa wersja typu |
+| lista (`SELECT`) | lista | bez zmian (typ elementów według reguł listy) |
+| lista (`SELECT`) | pojedyncza niepusta wartość | lista jednoelementowa, definicja bez zmian, bez nowej wersji typu |
+| lista (`SELECT`) | pojedyncza pusta wartość | bez zmian: istniejąca logika przywracania typu listy (pole puste, nie lista z pustym elementem) |
+
+Implementacja: `SingleValueListNormalizer.wrapSingleValues` (pakiet `org.mercury.logic.attr`), wywołana w `CaseBusiness.addParams` po ustaleniu
+dotychczasowych definicji pól, przed przemapowaniem pozycji. Dla pola poza zidentyfikowanym typem punktem odniesienia jest najnowsza definicja o tej
+nazwie. Element listy ma typ wartości przesłanej pojedynczo, więc zmiany typu elementów (np. `Integer` na `String`) rozstrzygają zwykłe reguły listy.
+
+Testy: `DeclaredTypeScenario` (podsprawy: `SingleListT`, `ListFirstT`; proste: `SimpleSingleFirstT` tekst, `SimpleListFirstT`, `NumListFirstT` liczba).
+Bez poprawki przypadek „lista, potem pojedyncza” kończy się dwiema wersjami typu zamiast jednej. Test jednowątkowy nie odtwarza jednak eksplozji z importu
+(naprzemienne zapisy nie mnożą w nim wersji także bez poprawki), więc skuteczność wobec importu wymaga powtórzonego importu albo testu współbieżnego.
+Nie zbadano: skutków dla indeksu Lucene (pole pojedyncze zapisane jako lista jednoelementowa), dat i typów `Lob` na listach oraz odczytu takiej sprawy przez
+klientów, którzy oczekują wartości pojedynczej.

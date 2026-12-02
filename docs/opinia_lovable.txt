@@ -1,0 +1,33 @@
+1. Czym w istocie jest Mercury DB (HgDB 3.0)?
+Wbrew nazwie sugerującej nowy silnik bazodanowy, Mercury DB to warstwa pośrednia (middleware / serwer aplikacji w Javie na Apache Tomcat), która:
+
+Pod spodem i tak wymaga relacyjnej bazy danych (PostgreSQL, Oracle, DB2 lub MySQL) jako właściwego magazynu danych (DAO).
+Została zaprojektowana przede wszystkim jako Case Database dla tradycyjnych systemów korporacyjnych IBM (IBM BPM, IBM BAW) oraz integracji przez SOAP, REST i CMIS.
+Odpowiada za mapowanie generycznych „obiektów/spraw” (obiekty MRC) na struktury relacyjne, wersjonowanie definicji typów (ontologii) oraz utrzymywanie indeksu Apache Lucene do wyszukiwania pełnotekstowego.
+2. Zestawienie z przyjętym planem CaseBox (PostgreSQL JSONB + Event Sourcing)
+W załączonym dokumencie architektury zdefiniowano 3 filary:
+
+Filar A: Twarde encje domenowe (clients, client_projects, tasks, invoices) zoptymalizowane pod relacje SQL i RLS per tenant.
+Filar B: Żywy kontekst procesu w kolumnie workflow_instances.context (PostgreSQL jsonb), natywny dla modeli AI (LLM) i atomowy transakcyjnie.
+Filar C: Niemutowalny dziennik iteracji i przejść w workflow_instance_events (Event Sourcing).
+W tym układzie zastosowanie Mercury DB niosłoby następujące konsekwencje:
+
+A. Wydajność wyszukiwań (czy Lucene w HgDB cokolwiek wnosi?)
+Brak przewagi nad PostgreSQL JSONB: Wyszukiwanie atrybutów procesowych w PostgreSQL przy użyciu indeksów GIN (jsonb_path_ops), indeksów trójgramowych (pg_trgm) oraz natywnego Full-Text Search (tsvector) działa bezpośrednio w silniku bazy danych, w pamięci RAM, z czasami odpowiedzi rzędu ułamków milisekund.
+Brak wsparcia dla wyszukiwań semantycznych i GraphRAG: Apache Lucene w Mercury DB realizuje wyłącznie klasyczne dopasowanie leksykalne (string/keyword). CaseBox posiada już zaawansowany potok wyszukiwania: grafowy w Neo4j, wektorowy (BGE-M3 / pgvector) oraz leksykalny w silniku prawa/orzeczeń. Dołożenie kolejnego indeksu Lucene przez middleware nie poprawi jakości ani szybkości wyszukiwania danych spraw.
+Narzut sieciowy: Każde zapytanie musiałoby przechodzić przez dodatkowy przeskok sieciowy (Klient/Edge Function → Tomcat/Mercury → PostgreSQL + Lucene), co zwiększa opóźnienia (latency) zamiast je redukować.
+B. Format danych i integracja z Agentami AI
+Modele językowe (GPT Luna 6 i pokrewne) operują natywnie na obiektach JSON. Przetwarzanie stanu przez workflow_instances.context (JSONB) pozwala na bezpośrednie przekazywanie obiektów do i z modelu bez konieczności jakiejkolwiek transformacji.
+Mercury DB operuje na własnym abstrakcyjnym modelu spraw (obiekty MRC, nagłówki CaseHeader, naleciałości SOAP/XML z IBM BPM). Wymusiłoby to ciągłą dwustronną serializację i translację typów, co stanowi zbędny koszt procesora i potencjalne źródło błędów mapowania.
+C. Narzut infrastrukturalny i środowiskowy (Cloud oraz OnPrem)
+Wdrożenie Mercury DB oznaczałoby konieczność utrzymywania i monitorowania kolejnego, ciężkiego komponentu infrastruktury: maszyny wirtualnej Java (JVM), serwera Tomcat, klastra Nginx dla HgDB oraz synchronizacji stanu indeksu Lucene z dyskiem.
+W środowisku Cloud (Lovable Cloud / Supabase) jest to rozwiązanie niekompatybilne z architekturą bezserwerową (Edge Functions). W środowisku OnPrem (np. wdrożenia samorządowe) dokładałoby to dodatkowy narzut pamięciowy i operacyjny bez uzasadnienia biznesowego.
+D. Bezpieczeństwo i wielodostępność (Multi-tenancy / RLS)
+W architekturze CaseBox bezpieczeństwo izolacji tenantów opiera się bezpośrednio na Row Level Security (RLS) w PostgreSQL na poziomie jądra bazy.
+Mercury DB realizuje kontrolę dostępu we własnej warstwie aplikacyjnej (API Logic / API Business przez OAuth 2.0 / LDAP). Pośrednictwo tego serwera omijałoby lub komplikowało bezpośrednie egzekwowanie polityk RLS w bazie danych.
+Podsumowanie i rekomendacja
+Zastosowanie Mercury DB (HgDB 3.0) w architekturze procesów CaseBox nie przyniosłoby korzyści wydajnościowych ani strukturalnych, a wręcz skomplikowałoby system:
+
+Wyszukiwanie: Natywne mechanizmy PostgreSQL (indeksy GIN na JSONB, pg_trgm, FTS) oraz istniejący stos wektorowo-grafowy (Neo4j / BGE-M3) są szybsze i nowocześniejsze od leksykalnego Lucene opakowanego w serwer Tomcat.
+Spójność: Założony model PostgreSQL JSONB + Event Sourcing (workflow_instance_events) jest wzorcem optymalnym dla systemów zintegrowanych z LLM — zapewnia pełną audytowalność, zerowy narzut serializacyjny i atomowość transakcyjną.
+Jedynym elementem koncepcyjnym z HgDB wartym odnotowania jako inspiracja jest rejestr ontologii (wersjonowanie schematu formularza form_schema), co w CaseBox jest już w pełni realizowane przez powiązanie definicji pól z wersjami procesów BPMN (workflow_process_versions).

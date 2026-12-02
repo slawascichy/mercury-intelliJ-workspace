@@ -238,7 +238,7 @@ Założenia projektowe (propozycja do zatwierdzenia):
 
 ## Statystyki pełnego importu i szacowanie czasu do końca (2026-11-29)
 
-Import 21 992 599 spraw zakończył się 29.11 o 16:36 UTC (`ALL_LOADED`). Analiza logów (1092 grupy, 55 967 próbkowanych partii) i artykuł z wykresami: `docs/przebieg-importu-22-mln.md`; skrypty i dane: `analiza-importu/` w tym katalogu.
+Import 21 992 599 spraw zakończył się 29.11 o 16:36 UTC (`ALL_LOADED`). Analiza logów (1092 grupy, 55 967 próbkowanych partii) i artykuł z wykresami: `docs/2026-11-28-przebieg-importu-22-mln.md`; skrypty i dane: `analiza-importu/` w tym katalogu.
 
 - Czas pracy: 10,05 h, średnio 608 spraw/s (do 950/s przy pełnym obciążeniu 9 wątków). Przestoje blokady (cztery okna: 14 h 04 min, 53, 14 i 12 min, łącznie 15,4 h) są wadą serwera i nie wchodzą do statystyk; czas zegarowy przebiegu nie opisuje importu.
 - Fazy: `L0` 441/s (ograniczone konwerterem), `L1` 196/s, `L2` 148/s, `R` 801/s.

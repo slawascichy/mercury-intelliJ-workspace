@@ -7,7 +7,8 @@ Powiązane dokumenty:
 - [Instrukcja krok po kroku: ładowanie danych z indeksu Lucene do bazy narzędziem `lu2hgdb`](lu2hgdb-instrukcja.md) (krok 2 poniżej),
 - artykuł docusaurus „Backup and restore of the Lucene index” (sekcja „Holding the indexing during a mass import”),
 - `tasks/hgdb/257-*/TASK.md` (przebieg, pomiary), `tasks/hgdb/podsumowanie-2026-11-26.md`.
-- [przebieg-importu-22-mln.md](przebieg-importu-22-mln.md): statystyki pełnego importu 22 mln spraw (tempo w czasie, koszt sprawy, warstwy `L0`, `L1`, `L2`, `R`, szacowanie czasu do końca).
+- [2026-11-28-przebieg-importu-22-mln.md](2026-11-28-przebieg-importu-22-mln.md): statystyki pełnego importu 22 mln spraw (tempo w czasie, koszt sprawy, warstwy `L0`, `L1`, `L2`, `R`, szacowanie czasu do końca).
+- [2026-12-01-przebieg-importu-22-mln.md](2026-12-01-przebieg-importu-22-mln.md): ponowny import po poprawkach zadania 263 (zatory, wersje typów, koszt sprawy, porównanie z importem z 28–29.11).
 
 ## Po co ta procedura
 
