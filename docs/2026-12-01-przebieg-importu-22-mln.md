@@ -95,7 +95,8 @@ Przejścia między kolejnymi wersjami (w całej bazie, 664): 1 bez zmiany pól i
 - **Sekwencje:** 0 błędów `igo_da_case2subs_pkey` po starcie 3.0.4.63 (w bazie 6 904 591 wierszy relacji). 6901 błędów w logu to wyłącznie przebieg na 3.0.4.62 z 12-01 16:52–17:21, zatrzymany i wyczyszczony.
 - **Zatory:** w logu PostgreSQL nie ma `deadlock` ani oczekiwania na blokadę; błędy po starcie to tylko `igo_da_groupcases_pkey` (450, skutek wznowienia po wyścigu o źródło) i moje zapytania diagnostyczne. Żadna grupa `L1` nie stała dłużej niż minutę.
 - **Bilans spraw:** konwerter 21 993 283, załadowano 21 992 599, odrzucono 684 (zgodne co do sztuki, jak poprzednio). Węzły nie restartowały się, pełnych GC po 24, sterta po GC 311–318 MB z 1536 MB.
-- **Indeks:** 21 992 555 dokumentów na każdym z trzech węzłów (`verify.log`), czyli o 44 mniej niż załadowanych spraw i o 45 mniej niż wierszy w bazie. Przyczyny nie ustalono (do sprawdzenia przed testem `bench-lucene.sh lc`).
+- **Indeks:** 21 992 555 dokumentów na każdym z trzech węzłów (`verify.log`), czyli o 45 mniej niż wierszy w bazie (w drugą stronę 0). Brakujących jest dokładnie 45 identyfikatorów (plik `indeks-brakujace-id.txt`): `CrsService` 21, `FsmGpsPosition` 8, `FsmService` 6, `Offer` 3, `FsmAgreement`, `FsmNotification`, `FsmOrderForward` po 2, `FSMServiceOrderExtendedDetails` 1. Wspólnej cechy nie znaleziono (rozmiar wiersza średni, daty od 2025-10 do 2026-11, różne role w relacjach), a log budowy indeksu nie ma błędów, ale w podzie logowanie nie było skonfigurowane, więc błędy pominiętych dokumentów mogły zniknąć. Nie sprawdzono, czy poprzedni indeks miał te same braki.
+- **`bench-lucene.sh calibrate` (`lc`):** te same 41 zapytania co poprzednio dają nadal **41 z 41 `DIFFERENT_RESULTS`** (86 s wobec 90,5 s). Poprawki zadania 263 nie zmieniły tego wskaźnika; przyczynę (semantyka lub limity planów) pozostawiono do osobnego zbadania.
 
 ## Wnioski
 
