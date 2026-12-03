@@ -194,6 +194,7 @@ Używaj ich do pomiarów (zadanie 119), obok indeksu wygenerowanego testem `Luce
 - [Instrukcja krok po kroku: ładowanie danych z indeksu Lucene do bazy narzędziem `lu2hgdb`](docs/lu2hgdb-instrukcja.md)
 - [Przebieg importu 22 mln spraw na klastrze: tempo w czasie, koszt sprawy, szacowanie czasu do końca (zadanie 257, import 28–29.11)](docs/2026-11-28-przebieg-importu-22-mln.md)
 - [Przebieg ponownego importu 22 mln spraw po poprawkach zadania 263: zatory, wersje typów, koszt sprawy (import 1–2.12)](docs/2026-12-01-przebieg-importu-22-mln.md)
+- [Przebieg trzeciego importu 22 mln spraw po wszystkich poprawkach zadania 263: konwerter wielowątkowy, 6 wątków ładowarek, awaria PostgreSQL (import 2–3.12)](docs/2026-12-03-przebieg-importu-22-mln.md)
 - [Bezpieczeństwo: komu ufa serwer i skąd bierze role (kanały REST, GUI, CMIS, SOAP, `/remoting`; kontekst żądania; zagrożenia, weryfikacje, zalecenia)](docs/bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md)
 - [Raport optymalizacji N+1 (`JOIN FETCH`, pamięć zapytań), 2026-11-02](docs/raport-join-fetch-2026-11-02.md)
 - [Rejestr obrazów w Nexusie: konfiguracja demona Dockera na Linuksie](docs/docker-rejestr-nexus-linux.md)

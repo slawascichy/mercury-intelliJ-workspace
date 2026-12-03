@@ -69,7 +69,7 @@ Kliknij Load Repositories. Powinno pojawić się repozytorium documents. Zaznacz
 ####################
 
 * Problem z uruchomieniem Active MQ
-* Sprawdź, co dokładnie blokuje port (np. port 61616)
+* Sprawdź, co dokładnie blokuje port (np. port 51616)
 ```cmd
 netsh int ipv4 show excludedportrange protocol=tcp
 ```
@@ -196,7 +196,7 @@ hgdb:
    D241-Weryfikacja-obserwacji-po-wykonaniu-zadania-236
    D245-Błędy-stron-statycznych-html
    D256-Upgrade-Terracotta-do-wersji-obsługiwanej-przez-Java-17
-W257-Test-porównawczy-dla-indeksu-Lucene-9
+>257-Test-porównawczy-dla-indeksu-Lucene-9
    D260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting
 >263-Bloakada-TypeCaseLogic.update
 

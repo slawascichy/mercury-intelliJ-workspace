@@ -9,6 +9,7 @@ Powiązane dokumenty:
 - `tasks/hgdb/257-*/TASK.md` (przebieg, pomiary), `tasks/hgdb/podsumowanie-2026-11-26.md`.
 - [2026-11-28-przebieg-importu-22-mln.md](2026-11-28-przebieg-importu-22-mln.md): statystyki pełnego importu 22 mln spraw (tempo w czasie, koszt sprawy, warstwy `L0`, `L1`, `L2`, `R`, szacowanie czasu do końca).
 - [2026-12-01-przebieg-importu-22-mln.md](2026-12-01-przebieg-importu-22-mln.md): ponowny import po poprawkach zadania 263 (zatory, wersje typów, koszt sprawy, porównanie z importem z 28–29.11).
+- [2026-12-03-przebieg-importu-22-mln.md](2026-12-03-przebieg-importu-22-mln.md): trzeci import po wszystkich poprawkach zadania 263 (konwerter wielowątkowy, 6 wątków ładowarek, awaria PostgreSQL, indeks).
 
 ## Po co ta procedura
 
