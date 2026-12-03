@@ -1,0 +1,1 @@
+{"terminated":{"containerID":"containerd://48e6876e1da46d187dba9a03c06940a4f33bd952ef292ea6c4be3d68d9054a01","exitCode":137,"finishedAt":"2026-12-03T00:20:23Z","reason":"OOMKilled","startedAt":"2026-12-02T19:04:04Z"}}

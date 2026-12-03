@@ -1,0 +1,5 @@
+start 11:13:51
+db gotowe 11:13:54
+indeks typy gotowe 11:13:55
+id: db=21989888 idx=21989869 brakuje_w_indeksie=19 nadmiar_w_indeksie=0
+koniec 11:14:22

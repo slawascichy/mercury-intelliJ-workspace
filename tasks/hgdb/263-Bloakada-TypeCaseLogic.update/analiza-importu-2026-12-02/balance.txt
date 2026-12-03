@@ -1,0 +1,1 @@
+cases=21989888 case2subs=6903555 groups=9182211 typow=92 wersji=183

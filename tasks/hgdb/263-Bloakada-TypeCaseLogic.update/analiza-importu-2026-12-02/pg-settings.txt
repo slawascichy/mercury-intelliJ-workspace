@@ -1,0 +1,9 @@
+checkpoint_timeout=900s
+maintenance_work_mem=524288kB
+max_connections=400
+max_wal_size=16384MB
+shared_buffers=2621448kB
+synchronous_commit=off
+wal_buffers=81928kB
+wal_compression=pglz
+work_mem=4096kB
