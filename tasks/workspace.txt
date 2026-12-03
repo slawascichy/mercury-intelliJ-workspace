@@ -82,7 +82,7 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.58"
+export TAG_VERSION="3.0.4.68"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
@@ -198,7 +198,7 @@ hgdb:
    D256-Upgrade-Terracotta-do-wersji-obsługiwanej-przez-Java-17
 >257-Test-porównawczy-dla-indeksu-Lucene-9
    D260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting
->263-Bloakada-TypeCaseLogic.update
+   D263-Blokada-TypeCaseLogic.update
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
