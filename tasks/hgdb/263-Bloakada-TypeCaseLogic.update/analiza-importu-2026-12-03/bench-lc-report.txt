@@ -1,0 +1,103 @@
+Lucene query optimizer calibration
+Queries measured: 41, elapsed: 89.2 s
+Status: {DIFFERENT_RESULTS=41}
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.mainServiceCode=crjtlj (hits=[5, 956], content hashes=2)
+  DIFFERENT_RESULTS: SlmAddress.appMobileDetails.absentCounter=2.0 (hits=[48, 2343], content hashes=2)
+  DIFFERENT_RESULTS: SlmAddress.appMobileDetails.absentCounter=3.0 (hits=[127, 4694], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.technology=imiępln (hits=[251, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.type=xm (hits=[334, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.mainServiceCode=txvn_sevj (hits=[734, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=pokd (hits=[10294, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.mainServiceCode=txvn_sevj [root isBuffered=pokd] (hits=[2931, 356], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=pokd [root serviceStatus=hbqscmcv] (hits=[10399, 889], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=pokd [root userName=eawro.okqvyfbtnddg] (hits=[6649, 178], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=pokd [root technicianLogin=pdfspy.iicrg] (hits=[1494, 71], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=pokd [root technicianLogin=pdfspy.mofpvhxsqj] (hits=[726, 26], content hashes=2)
+  DIFFERENT_RESULTS: SlmAddress.appMobileDetails.absentCounter=0.0 (hits=[0, 663], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.mainServiceCode=crjtlj [root newConnection=pokd] (hits=[20, 498], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.timeSlotList.duration=7685336 (hits=[209, 5898], content hashes=2)
+  DIFFERENT_RESULTS: SlmAddress.appMobileDetails.absentCounter=1.0 (hits=[413, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.timeSlotList.duration=0229870 (hits=[3228, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.newConnection=rvqwe (hits=[9244, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FsmAgreement.serviceList.mainServiceCode=txvn_sevj [root newConnection=rvqwe] (hits=[7573, 6212], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrderExtendedDetails.activityList.type=onsrxb_txaknwxpjvqc [root isDocumentToSignActivity=pokd] (hits=[19041, 4241], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrderExtendedDetails.activityList.type=onsrxb_txaknwxpjvqc [root agencyCode=jbew] (hits=[18940, 993], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrderExtendedDetails.activityList.type=onsrxb_txaknwxpjvqc [root agencyCode=ocgd] (hits=[5157, 298], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrderExtendedDetails.activityList.type=onsrxb_txaknwxpjvqc [root socketCount=9.0] (hits=[2107, 133], content hashes=2)
+  DIFFERENT_RESULTS: SLMAddressGroupDSB.addressGroupList.HC=5 [root userName=sekpha.wxgezaghivt] (hits=[17238, 982], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.name=ichcqp (hits=[45, 958], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.address.county=jbupfa (hits=[177, 3513], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.identityDocumentType=esx (hits=[46, 6580], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.extendedDetails.agencyCode=jbew (hits=[459, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.extendedDetails.isDocumentToSignActivity=rvqwe (hits=[2260, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.type=w2u (hits=[9233, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrderExtendedDetails.activityList.type=onsrxb_txaknwxpjvqc (hits=[16073, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.type=w2u [root serviceStatus=hbqscmcv] (hits=[9148, 2037], content hashes=2)
+  DIFFERENT_RESULTS: SLMAddressGroupDSB.addressGroupList.HC=5 (hits=[142998, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.type=w2u [root technicianLogin=pdfspy.iicrg] (hits=[1679, 164], content hashes=2)
+  DIFFERENT_RESULTS: SLMAddressGroupDSB.addressGroupList.HC=5 [root userName=ozwtrr.jwqcn] (hits=[30753, 1992], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.type=w2u [root serviceStatus=dk_fbozi] (hits=[148, 18], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.timeSlotList.technicianLogin=wlifa.sqpurtpquu (hits=[13, 388], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.identityDocumentType=evx (hits=[141, 2940], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.address.houseNo=510 (hits=[269, 6009], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.client.vindicationState=pokd (hits=[670, 10000], content hashes=2)
+  DIFFERENT_RESULTS: FSMServiceOrder.agreementList.isBuffered=pokd (hits=[1996, 10000], content hashes=2)
+Criterion: regret <= 1.25 or difference <= 100 ms; target 90% of queries; noise below 100 ms.
+Regret = (time of the chosen plan + probe time) / time of the best fixed plan.
+
+Probe limit 1000000:
+     ratio satisfied  relaxed   total [ms]    best [ms]    median       max
+      0.05     0/0      0/0              0            0      1.00      1.00
+       0.1     0/0      0/0              0            0      1.00      1.00
+      0.25     0/0      0/0              0            0      1.00      1.00
+       0.5     0/0      0/0              0            0      1.00      1.00
+         1     0/0      0/0              0            0      1.00      1.00
+         2     0/0      0/0              0            0      1.00      1.00
+         4     0/0      0/0              0            0      1.00      1.00
+         8     0/0      0/0              0            0      1.00      1.00
+        16     0/0      0/0              0            0      1.00      1.00
+        32     0/0      0/0              0            0      1.00      1.00
+        64     0/0      0/0              0            0      1.00      1.00
+       128     0/0      0/0              0            0      1.00      1.00
+       256     0/0      0/0              0            0      1.00      1.00
+       512     0/0      0/0              0            0      1.00      1.00
+      1024     0/0      0/0              0            0      1.00      1.00
+
+Probe limit 3000000:
+     ratio satisfied  relaxed   total [ms]    best [ms]    median       max
+      0.05     0/0      0/0              0            0      1.00      1.00
+       0.1     0/0      0/0              0            0      1.00      1.00
+      0.25     0/0      0/0              0            0      1.00      1.00
+       0.5     0/0      0/0              0            0      1.00      1.00
+         1     0/0      0/0              0            0      1.00      1.00
+         2     0/0      0/0              0            0      1.00      1.00
+         4     0/0      0/0              0            0      1.00      1.00
+         8     0/0      0/0              0            0      1.00      1.00
+        16     0/0      0/0              0            0      1.00      1.00
+        32     0/0      0/0              0            0      1.00      1.00
+        64     0/0      0/0              0            0      1.00      1.00
+       128     0/0      0/0              0            0      1.00      1.00
+       256     0/0      0/0              0            0      1.00      1.00
+       512     0/0      0/0              0            0      1.00      1.00
+      1024     0/0      0/0              0            0      1.00      1.00
+
+Probe limit 10000000:
+     ratio satisfied  relaxed   total [ms]    best [ms]    median       max
+      0.05     0/0      0/0              0            0      1.00      1.00
+       0.1     0/0      0/0              0            0      1.00      1.00
+      0.25     0/0      0/0              0            0      1.00      1.00
+       0.5     0/0      0/0              0            0      1.00      1.00
+         1     0/0      0/0              0            0      1.00      1.00
+         2     0/0      0/0              0            0      1.00      1.00
+         4     0/0      0/0              0            0      1.00      1.00
+         8     0/0      0/0              0            0      1.00      1.00
+        16     0/0      0/0              0            0      1.00      1.00
+        32     0/0      0/0              0            0      1.00      1.00
+        64     0/0      0/0              0            0      1.00      1.00
+       128     0/0      0/0              0            0      1.00      1.00
+       256     0/0      0/0              0            0      1.00      1.00
+       512     0/0      0/0              0            0      1.00      1.00
+      1024     0/0      0/0              0            0      1.00      1.00
+
+No recommendation.
+WARNING: No usable queries: nothing to calibrate.

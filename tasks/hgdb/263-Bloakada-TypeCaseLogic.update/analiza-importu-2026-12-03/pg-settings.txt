@@ -1,0 +1,7 @@
+checkpoint_timeout|300
+maintenance_work_mem|65536
+max_connections|400
+max_wal_size|1024
+shared_buffers|16384
+synchronous_commit|on
+wal_compression|off

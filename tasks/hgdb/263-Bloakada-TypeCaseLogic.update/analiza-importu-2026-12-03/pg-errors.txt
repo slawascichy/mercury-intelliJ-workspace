@@ -1,0 +1,2 @@
+      1 [16330] ERROR:  duplicate key value violates unique constraint "igo_di_sources_pkey"
+      1 [16302] ERROR:  duplicate key value violates unique constraint "igo_di_sources_pkey"

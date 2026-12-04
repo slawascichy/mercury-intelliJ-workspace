@@ -1,0 +1,10 @@
+fsmgpsposition|12
+crsdefectquestionnaire|2
+crsservice|2
+fsmagreement|2
+fsmservice|2
+crscomplaint|1
+crsinitcase|1
+service|1
+slmaddress|1
+slmappmobiledetails|1

@@ -1,0 +1,20 @@
+2026-12-03 16:00:38 liczba spraw w bazie przed importem: 1
+2026-12-03 16:00:38 uruchamiam potok (convert-load)
+2026-12-03 16:02:02 uruchamiam potok (convert-load)
+E1203 20:02:04.515982  372753 v2.go:167] next reader: local error: tls: bad record MAC
+E1203 20:02:04.516020  372753 v2.go:150] next reader: local error: tls: bad record MAC
+error: error reading from error stream: next reader: local error: tls: bad record MAC
+2026-12-03 22:35:55 ładowanie zakończone
+2026-12-03 22:35:55 budowa indeksu z bazy w podzie
+2026-12-03 23:34:44 indeks zbudowany: 21992584 dokumentów
+2026-12-03 23:34:44 bufor, bufor hurtowy i archiwum obcięte
+2026-12-03 23:35:30 węzeł 1: 92 plików, 5574 MB (stary: Case.old-full)
+2026-12-03 23:35:41 węzeł 2: 92 plików, 5574 MB (stary: Case.old-full)
+2026-12-03 23:35:51 węzeł 3: 92 plików, 5574 MB (stary: Case.old-full)
+2026-12-03 23:35:52 czekam na węzły
+2026-12-03 23:37:10 liczba spraw w bazie: 21992609
+2026-12-03 23:37:10 trafienia na węzłach (oczekiwane 21992609):
+node1 1
+node2 21992584
+node3 21992584
+2026-12-03 23:37:11 GOTOWE
