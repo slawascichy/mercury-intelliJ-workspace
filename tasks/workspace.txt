@@ -201,6 +201,7 @@ hgdb:
    D263-Blokada-TypeCaseLogic.update
 267-Optymalizacja-zwrotki-metody-saveList
 268-[GUI]-Panel-Query-executor
+269-Implementacja-CCRTO-dla-usług-CaseBusinessExtRest
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
