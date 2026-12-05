@@ -33,13 +33,38 @@ Raport nie zawiera wartości z danych osobowych; nazwy pól i zapytań z indeksu
   przyczyny niewyjaśnione (zob. obserwacja 240 i `TASK.md` zadania 263).
 - `bench-lucene.sh calibrate` po imporcie 3.0.4.68 (te same 41 zapytań, kopia indeksu w podzie): 89,2 s, **41 z 41 `DIFFERENT_RESULTS`**
   (poprzednio 86,3 s i 90,5 s). Różnice liczby trafień między planami są duże (np. 5 i 956; 10 294 i 10 000), więc nie wynikają z zaokrągleń. Pełny wynik: `263-*/analiza-importu-2026-12-03/bench-lc-report.txt`.
-- Do pomiarów na węzłach: w imporcie 3.0.4.68 **węzeł 1 nie przeładował indeksu** (zwraca 1 trafienie), a w 3.0.4.65 węzeł 3. Przed `bench-lucene.sh` na `node1` trzeba sprawdzić, czy węzeł widzi pełny indeks.
+- **Korekta (5.12.2026, obserwacje 243 i 244):** wynik „41 z 41 `DIFFERENT_RESULTS`” w trzech powyższych pomiarach był skutkiem błędu skryptu, nie indeksu: opcja `MAX_HITS` nie działała, więc `Context.maxResults` zostawało na 10000 (`mercury.query.maxHits` w podzie), a plan „korzeń najpierw” obcinał zbiór korzeni do 10000 (np. 23 wobec 574 trafień). Po poprawce `bench-lucene.sh` (limit 500000 wpisywany do `config/mercury.properties` na czas pomiaru) na indeksie r3 (21 992 610 dokumentów, komplet względem bazy): **39 OK i 2 `DIFFERENT_RESULTS`** (116 029 wobec 116 036 i 234 143 wobec 234 257 trafień, `truncated=true`; przyczyna do zbadania, obserwacja 244). Wcześniejsze wnioski o `DIFFERENT_RESULTS` 41/41 uznać za nieważne.
+- Do pomiarów na węzłach: po podmianie indeksu na r3 węzły 1 i 2 zwracają 21 992 610, a **węzeł 3 pracuje na `Case.old-full`** (JVM ma zmapowane pliki ze starego katalogu, 21 992 578 trafień; restart nie pomógł, przyczyna nieznana). Przed pomiarami na węźle trzeba sprawdzić `verify`.
 - **[DO UZUPEŁNIENIA]**: tabela per zapytanie (liczba trafień (b) i (c), bez treści zapytań).
 
 ## 4. Wydajność zapytań
 
-**[DO UZUPEŁNIENIA]**: tabela czasów per zapytanie i tryb (wariant (a) z `119-*/baseline-2026-10-25.csv`, (b), (c)), współbieżność (zapytań/s przy 1, 4, 8 wątkach),
-wnioski o `ExactTotalHitsSearch`, `totalHitsThreshold` i progu `CostOptimizer`.
+**Kalibracja planów na indeksie r3 (21 992 610 spraw, Lucene 9, 41 zapytań wygenerowanych z indeksu, ziarno 42, 3 powtórzenia, `maxHits` 500000), 39 zapytań z jednoznacznym wynikiem:**
+
+| Miejsce pomiaru | Czas pomiaru | Suma `rootFirst` | Suma `childFirst` | Suma najlepszego planu stałego | Suma wyborów optymalizatora (próg `ratio` 1024) |
+|---|---|---|---|---|---|
+| kopia indeksu na dysku poda runnera | 261,5 s | 57,0 s | 18,0 s | 14,9 s | 18,1 s |
+| `node1`, indeks na NFS (sterta 2 GB) | 282,1 s | 57,3 s | 20,5 s | 16,5 s | 20,6 s |
+
+- Plan „dziecko najpierw” jest ok. 3 razy tańszy od „korzeń najpierw” na tym zbiorze; optymalizator (próg `ratio` 1024) spełnia kryterium regretu (≤ 1,25 lub różnica ≤ 100 ms) dla 33 z 39 zapytań, po złagodzeniu 39 z 39; mediana regretu 1,02, maksimum 11,5.
+- NFS i serwer obok dają ok. 10% więcej niż kopia lokalna (najlepszy plan 16,5 wobec 14,9 s).
+**Współbieżność (`LuceneConcurrencyPerfTest`, pulpit 6 paneli, 10 odświeżeń na klienta, indeks r3 na lokalnym dysku, jeden przebieg, 5.12.2026; `pomiar-wspolbieznosc-r3-2026-12-05.csv`), p50 / p95 w ms:**
+
+| Panel | 1 klient | 4 klientów | 8 klientów |
+|---|---|---|---|
+| P1 miesiąc FSO 365d | 34 / 83 | 34 / 123 | 40 / 180 |
+| P2 dzień FSO 30d | 29 / 70 | 37 / 111 | 40 / 135 |
+| P3 miasto adresów 365d | 385 / 514 | 547 / 669 | 833 / 1027 |
+| P4 suma ceny FSO 7d | 34 / 88 | 33 / 122 | 39 / 118 |
+| P5 tabela Poznań+Rfs | 21 / 55 | 24 / 120 | 33 / 112 |
+| P6 tabela Leszno+Vrf | 23 / 77 | 25 / 103 | 32 / 104 |
+| **Pulpit (całe odświeżenie)** | 544 / 849 | 754 / 906 | 1058 / 1283 |
+
+- Bez błędów. Czas całego testu danej liczby klientów: 5,7 s (1), 7,7 s (4), 11,1 s (8), czyli 8 klientów zrobiło 8 razy więcej pracy w niecałe dwa razy dłuższym czasie.
+- Dominuje panel P3 (grupowanie po mieście, setki tysięcy trafień): ok. 385 ms przy jednym kliencie, 833 ms przy ośmiu; pozostałe panele zostają poniżej 40 ms (p50) przy 8 klientach.
+- Na próbce 328 tys. spraw (27.11) P3 miał p50 ok. 42 ms, więc 22 mln daje ok. 9 razy dłuższy czas tego panelu.
+- Pojedynczy przebieg bez powtórzeń i bez porównania z Lucene 7.5 (brak indeksu 22 mln zbudowanego na kodzie 3.0.4.44).
+- **[DO UZUPEŁNIENIA]**: porównanie z wariantem (a) Lucene 7.5 na tych samych 22 mln, wnioski o `ExactTotalHitsSearch` i `totalHitsThreshold`. Wyniki: `~/lu2hgdb-run/bench-lucene/r3-runner-mh500k` i `r3-node1` na masterze (zapytania zawierają dane z indeksu, nie kopiować do repozytorium).
 
 ## 5. Budowa indeksu
 
@@ -71,7 +96,7 @@ Zadanie 257 dostarczyło infrastrukturę, z której korzystają kolejne zadania:
 
 ## 9. Otwarte kwestie
 
-- 41 z 41 `DIFFERENT_RESULTS` na 22 mln spraw: przyczyna.
+- 2 z 41 zapytań z różnymi wynikami planów (obserwacja 244); 41 z 41 z wcześniejszych pomiarów wyjaśnione (obserwacja 243).
 - Braki dokumentów w indeksie względem bazy (45, 19, 25) i brak przeładowania indeksu na węźle przy komunikacie `GOTOWE` (węzeł 3 w 3.0.4.65, węzeł 1 w 3.0.4.68; obserwacje 239 i 240).
 - Wpływ zmian parametrów wirtualek (kolejki kart sieciowych, firewall, CPU) na pomiary z 29.11: powtórzenie.
 

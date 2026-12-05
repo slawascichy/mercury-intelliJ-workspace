@@ -89,6 +89,10 @@ Skutki awarii:
 
 Przyczyna utraty (wniosek z logów i z konstrukcji wznowienia grupy po `.progress`, kodu ładowarki w tej analizie nie czytano): sprawy z błędem połączenia trafiają do odrzuconych, a wznowiona grupa nie wraca do części oznaczonych jako przetworzone. Sprawy nie są więc doładowywane automatycznie. Pliki ZIP z częściami są jeszcze w podzie, a lista odrzuconych w `/work/state/rejected`, więc doładowanie jest możliwe.
 
+### Powrót do domyślnych parametrów (3.12.2026)
+
+Po awarii wycofano dostrojenie: `ALTER SYSTEM RESET` dla dziewięciu parametrów (`synchronous_commit`, `shared_buffers`, `effective_cache_size`, `max_wal_size`, `min_wal_size`, `checkpoint_timeout`, `wal_compression`, `wal_buffers`, `maintenance_work_mem`) i restart kontenera. `max_connections` zostało 400. Po restarcie baza i węzły działały bez błędów (`cases=21989888`). Następny import (3–4.12, 3.0.4.68) szedł już na parametrach domyślnych (`synchronous_commit=on`, `shared_buffers` 128 MB) i PostgreSQL nie padł, ale ładowanie było o ok. 5% wolniejsze. Nie rozdzielono wpływu parametrów od zmian w serwerze 3.0.4.66–68; zob. [2026-12-04-przebieg-importu-22-mln.md](2026-12-04-przebieg-importu-22-mln.md).
+
 ## 4. Wersje typów
 
 ![Wersje typów](img/import-22m-2026-12-03-wersje-typow.png)
@@ -132,7 +136,7 @@ Osiem spraw `CrsInitCase` więcej niż poprzednio się załadowało. Przypuszcza
 ### Indeks
 
 - Budowa trwała 3313 s (poprzednio 3655 s), CheckIndex bez błędów: 21 989 869 dokumentów, 5488 MB.
-- W bazie jest 21 989 888 wierszy, więc **19 spraw nie ma w indeksie** (nadmiar w indeksie: 0): `FsmService` 7, `CrsService` 5, `FsmGpsPosition` 3 oraz po jednej z `FsmInstallationAddress`, `FSMServiceOrderDetailsFault`, `CrsFault`, `FsmAcceptanceProtocol`. W poprzednim imporcie brakowało 45, ale **z 19 brakujących identyfikatorów żaden nie powtarza się** z tamtych 45, więc braki są niedeterministyczne. Przyczyny nie ustalono (logowanie narzędzia budującego indeks nie jest skonfigurowane, błędy pojedynczych dokumentów mogą znikać).
+- W bazie jest 21 989 888 wierszy, więc **19 spraw nie ma w indeksie** (nadmiar w indeksie: 0): `FsmService` 7, `CrsService` 5, `FsmGpsPosition` 3 oraz po jednej z `FsmInstallationAddress`, `FSMServiceOrderDetailsFault`, `CrsFault`, `FsmAcceptanceProtocol`. W poprzednim imporcie brakowało 45, ale **z 19 brakujących identyfikatorów żaden nie powtarza się** z tamtych 45, więc braki są niedeterministyczne. Przyczyny nie ustalono (narzędzie loguje błędy pojedynczych dokumentów do `mercury-cmd.log`, ale plik rotuje się co 1 MB z jedną kopią, więc przy kilku tysiącach stron zostają tylko ostatnie ok. 2 MB i dawne błędy znikają).
 - **Węzeł 3 nie przeładował indeksu:** zwraca 1 trafienie zamiast 21 989 869, a jego wolumen NFS ma indeks tak jak skopiowano (164 pliki, `segments_1`, 5,4 GB). Węzły 1 i 2 mają po 168 plików (`segments_4`: otworzyły indeks i dopisały segment). Potok kończy się `GOTOWE` mimo rozbieżności, więc końcowa weryfikacja nie przerywa przy niezgodnej liczbie trafień. Węzeł 3 wymaga przeładowania (restart albo wywołanie przeładowania indeksu), czego nie wykonano.
 - `bench-lucene.sh calibrate` (te same 41 zapytania co w poprzednich pomiarach, kopia indeksu w podzie): 86,3 s, **41 z 41 `DIFFERENT_RESULTS`**, jak przed poprawkami. Drugi plan daje stałe liczby trafień (956, 2343, 4694), a pierwszy zmienia je między budowami indeksu (34, 24, 16 dla pierwszego zapytania), co sugeruje różnice w semantyce lub limitach planów, a nie w danych. Przyczyny nie badano.
 

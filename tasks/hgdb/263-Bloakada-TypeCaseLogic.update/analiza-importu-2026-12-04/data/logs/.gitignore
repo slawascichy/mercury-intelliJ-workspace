@@ -1,0 +1,6 @@
+*.log
+/build-index.out
+/*.last
+/pipeline.out
+/scan-t3.txt
+/scan-t4.txt

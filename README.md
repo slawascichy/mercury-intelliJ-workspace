@@ -196,10 +196,13 @@ Używaj ich do pomiarów (zadanie 119), obok indeksu wygenerowanego testem `Luce
 - [Przebieg ponownego importu 22 mln spraw po poprawkach zadania 263: zatory, wersje typów, koszt sprawy (import 1–2.12)](docs/2026-12-01-przebieg-importu-22-mln.md)
 - [Przebieg trzeciego importu 22 mln spraw po wszystkich poprawkach zadania 263: konwerter wielowątkowy, 6 wątków ładowarek, awaria PostgreSQL (import 2–3.12)](docs/2026-12-03-przebieg-importu-22-mln.md)
 - [Przebieg czwartego importu 22 mln spraw po zmianie zapisu historii (3.0.4.68): bez awarii, okno ładowania 6,38 h, porównanie z trzema poprzednimi (import 3–4.12)](docs/2026-12-04-przebieg-importu-22-mln.md)
+- [Przebieg piątego importu 22 mln spraw po poprawce `ConcurrentModificationException` (3.0.4.70): czas bez zmian (6,38 h), 0 partii zapisanych sprawa po sprawie poza `CrsInitCase`, 32 braki w indeksie bez wspólnych identyfikatorów, węzeł 3 z 1 trafieniem po `GOTOWE`, porównanie z czterema poprzednimi (import 4.12)](docs/2026-12-05-przebieg-importu-22-mln.md)
 - [Bezpieczeństwo: komu ufa serwer i skąd bierze role (kanały REST, GUI, CMIS, SOAP, `/remoting`; kontekst żądania; zagrożenia, weryfikacje, zalecenia)](docs/bezpieczenstwo-zaufanie-do-kontekstu-i-rol.md)
 - [Raport optymalizacji N+1 (`JOIN FETCH`, pamięć zapytań), 2026-11-02](docs/raport-join-fetch-2026-11-02.md)
 - [Rejestr obrazów w Nexusie: konfiguracja demona Dockera na Linuksie](docs/docker-rejestr-nexus-linux.md)
 - [PostgreSQL w klastrze: limit połączeń `max_connections` i pule węzłów](docs/postgresql-max-connections-klaster.md)
+- [Przegląd architektoniczny repozytorium `mercury` (warstwy, wzorce, ocena spójności), 2026-12-04](docs/ibmbob/01_analiza_architektury.md)
+- [Ocena opinii Lovable o Mercury DB (HgDB 3.0) – analiza tez, nieścisłości i wniosek końcowy](docs/opinia_ibmbob.md)
 
 ## Licencja
 
