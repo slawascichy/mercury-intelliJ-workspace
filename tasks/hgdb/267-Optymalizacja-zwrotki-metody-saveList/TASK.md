@@ -91,3 +91,86 @@ Skrypt `perf267.sh` (na masterze `~/lu2hgdb-run/`, parametry: typ, liczba spraw,
 | **Razem** | **ok. 1670–1940** (ok. 19 na sprawę główną), czas 0,19–0,24 s |
 
 Uwagi: wynik nie zależy od rozgrzania pamięci podręcznych (nowe identyfikatory), a `hibernate.default_batch_fetch_size=50` jest już włączone, więc skany `groupcases` i `users` nie pochodzą ze zwykłego N+1 na leniwych proxy; źródło trzeba ustalić (log instrukcji SQL z jednego wywołania). Wywołania z tym samym zestawem identyfikatorów dają 0–1 skan (pamięć podręczna odpowiedzi HTTP i warstwy L2), więc do pomiarów trzeba zawsze używać nowych identyfikatorów (`OFFSET`).
+
+### Wykonano (2026-12-05, wydanie lokalne 3.0.4.72)
+
+Log instrukcji SQL z jednego wywołania `findByIdList` (tymczasowe `log_statement=all`, potem `RESET`) pokazał: ok. 30 zapytań o referencje na 10 spraw głównych, wielokrotne ładowanie `typeparams` i `subtypes` (4×), a skany `igo_da_groupcases` są efektem złączeń, nie osobnymi zapytaniami.
+
+Zmiany w `mercury` (gałąź `hgdb-267`):
+
+1. **Wsadowe ładowanie referencji i spraw zależnych.** Nowa klasa `SubCaseResultPrefetch` (przypisana do wątku, `ThreadLocal`) zbiera sprawy jednej paczki (`Cases2MrcListTransformerCallable`) albo listy przekształcanej w jednym wątku (`transform2MrcListInSameThread`). Na pierwsze pytanie o pole ładuje referencje wszystkich spraw partii jednym zapytaniem (`ICase2SubCaseDAO.findReferencesByParentCaseIdsAndFieldName`, porcje po 500), a sprawy zależne jednym `findByIdList`. Sprawy zależne stają się rodzicami następnego poziomu, więc zagnieżdżenie też wchodzi do partii. Gdy cała partia jest w pamięci podręcznej obiektów, nie powstaje żadne zapytanie.
+2. **Listy spraw zależnych** idą z partii tylko przy pustej liście albo gdy mieszczą się w limicie trafień (status `ALL`/`NULL`). Przy przekroczeniu limitu (`FRAGMENT`) działa dotychczasowa ścieżka.
+3. **Poprawka błędu (punkt 4 kandydatów):** `decodeSubCaseList` zmieniał `context.setMaxResults(...)` w kontekście żądania, więc limit wyciekał do dalszej obsługi i do innych wątków paczek. Zmieniam teraz kopię kontekstu (`context.copy()`).
+
+Nie zrobiono (do decyzji po pomiarze): sondowanie co 40 ms w `Cases2MrcListTransformer` (punkt 2), `putCaseObject` przy zapisie (3), `CacheRefresh.refreshAll` (5).
+
+**Do zrobienia:** pomiar `perf267.sh` na nowych identyfikatorach (`OFFSET`) wobec punktu odniesienia powyżej oraz porównanie odpowiedzi przed i po (głębokość 1–8, puste referencje, brakujące sprawy zależne, listy ucięte limitem).
+
+### Wynik pomiaru i porównanie odpowiedzi (2026-12-05, wydanie 3.0.4.73)
+
+Wdrożenie: obraz `ibpm/mercury:mercury-hgdb-3.0.4.73` tylko na `mercury-node1`; `mercury-node2` i `mercury-node3` zostały na 3.0.4.70 jako punkt odniesienia (stan klastra: pamięć `klaster-reczne-odstepstwa-od-chartu`). Skrypty na masterze: `~/lu2hgdb-run/perf267.sh`, `cmp267.sh`, `cmp267-all.sh`; odpowiedzi w `~/cmp267`.
+
+**Liczba skanów tabel PostgreSQL na wywołanie `findByIdList`** (100 spraw `FsmAgreement`, `REFRESH` na wszystkich warstwach, te same identyfikatory na obu węzłach):
+
+| Zakres (offset) | 3.0.4.70 (node2) | 3.0.4.73 (node1) | Czas 70 → 73 |
+|---|---|---|---|
+| 2000 | 1455 | 532 | 0,14 → 0,06 s |
+| 8000 | 2018 | 1043 | 0,23 → 0,11 s |
+
+Zmniejszyły się skany `igo_adm_users` (ok. 260–320 → 10), `igo_da_case2subs` (ok. 300 → 19–91) i `igo_da_cases` (ok. 160–240 → 24–129). `igo_da_groupcases` (440–817 skanów) prawie się nie zmieniły i stanowią teraz większość reszty (do zbadania: zapytanie, które je generuje).
+
+**Porównanie odpowiedzi 3.0.4.73 z 3.0.4.70** (te same identyfikatory; przypadki: `FsmAgreement` 100 przy głębokości domyślnej, 1, 2, 3 i 8; `SlmAddress` 100; `FSMServiceOrder` 50; trzy sprawy z listami 873–2828 pozycji; `FsmGpsPosition` 100 bez spraw zależnych; `maxResults=5`): po pominięciu kolejności tablic wszystkie odpowiedzi są równe, a kolejność w listach zagnieżdżonych jest identyczna (0 różnic na ponad 2000 list). Listy dłuższe niż jedna strona (60) zwracają, jak dotąd, pierwszą stronę.
+
+**Odkryte po drodze:**
+- Pierwsza wersja wsadowa (3.0.4.72) zwracała listy w całości (2828 zamiast 60 pozycji, 5,8 MB zamiast 202 kB) i w innej kolejności. Poprawione w 3.0.4.73 (partia tylko dla list do `Page.DEFAULT_PAGE_SIZE`, sortowanie rosnąco po id).
+- Kolejność najwyższego poziomu wyniku nie jest deterministyczna już w 3.0.4.70: ten sam zestaw identyfikatorów dał inną kolejność na `mercury-node2` i `mercury-node3` (paczki liczone równolegle). To nie jest skutek zmiany; wymaga osobnej obserwacji, jeśli kolejność ma być gwarantowana.
+
+### Skany `igo_da_groupcases` (2026-12-05, 3.0.4.73)
+
+Log instrukcji SQL jednego wywołania `findByIdList` (100 `FsmAgreement`, `REFRESH` na wszystkich warstwach; tymczasowe `log_statement=all`, potem `RESET`, sprawdzone: `none`) pokazał **28 instrukcji** (w tym ActiveMQ, uwierzytelnianie i licznik statystyk), a po stronie wyniku:
+
+| Tabela | Instrukcje | Uwagi |
+|---|---|---|
+| `igo_da_cases` (z `inner join igo_da_groupcases` i `left join igo_da_ktms`) | 4 | po jednej na poziom zagnieżdżenia, `where id in (...)` |
+| `igo_da_case2subs` | 4 | wsadowe (`package_id in (...)` dla 100–332 rodziców) |
+| `igo_da_types`, `igo_da_typeparameters`, `igo_da_typesubs`, `igo_da_stores` | po 4 | metadane typu ładowane na każdym poziomie (`REFRESH` omija pamięć L2) |
+| `igo_adm_users`, `igo_di_sources` | po 2 | |
+
+**Wniosek:** 440–775 skanów `igo_da_groupcases` to nie N+1. To jedno wyszukiwanie po indeksie na każdy wczytany wiersz sprawy (złączenie `case → groupcase`, 100 spraw głównych + sprawy zależne), więc licznik `pg_stat_user_tables` rośnie z liczbą wczytanych spraw, nie z liczbą instrukcji. Dalszej optymalizacji tu nie ma: sprawy są już ładowane wsadowo, a złączenie z grupą jest konieczne. Liczba instrukcji (28 na wywołanie) jest lepszą miarą niż liczba skanów tabel.
+
+### Pozostałe punkty (2026-12-05, po 3.0.4.73)
+
+**Punkt 2: sondowanie co 40 ms w `Cases2MrcListTransformer` — potwierdzone pomiarem, poprawione.** Opóźnienie `findByIdList` (REFRESH, `mercury-node2` na 3.0.4.70, 5 powtórzeń): 1 sprawa 48 ms, 10 spraw 49 ms, 100 spraw 51 ms, czyli stała dolna granica ok. 48 ms niezależnie od liczby spraw (pętla monitorująca czeka `Thread.sleep(40)` także wtedy, gdy paczka kończy się po kilku ms). Zmiana (gałąź `hgdb-267`): monitor zastąpiony blokującym `Future.get()` po kolejnych paczkach; usunięto `checkThreads`, `isDoneMap` i stałą `TRANSFORMER_MT_SLEEP_MS` tej klasy. Wynik i kolejność paczek bez zmian (`prepareResult` jak dotąd). Do sprawdzenia po wydaniu: `lat267.sh` powinno dać kilka ms dla 1 sprawy.
+
+**Podobne pętle czekające w ścieżce zapisu (do zbadania, nie zmieniane):** `MrcList2CasesTransformer`, `CasesParamsSaver`, `Case2SubCaseExtractor`, `Case2SubListModifier` (po 15 ms) i `Case2SubCaseTransfer` (40 ms). `MrcCaseResultSaver` już czeka blokująco. Przy zapisie jednej sprawy mogą dawać stałe 15 ms na fazę; wymaga pomiaru opóźnienia `save` dla 1 sprawy.
+
+**Punkt 3: `putCaseObject` przy zapisie.** `CaseObjectMapCache` jest w konfiguracji serwera pamięcią lokalną (sterta, 150 000 wpisów; `terracotta:clustered-store` bez zasobu klastrowego), więc zapis to dwie operacje w pamięci procesu, nie wywołanie sieciowe. Część „ciężka" (`CaseObjectMapCacheShared`, Terracotta) zapisuje tylko obiekty o koszcie przekształcenia powyżej `mercury.cache.caseObject.shared.minCostMs` (25 ms). Koszt jest więc głównie obciążeniem sterty (obiekty `MrcObject` w 150 000 wpisów) i tylko dla zapisów z `maxResults != 0`; przy `maxResults=0` (import) zwrotka w ogóle nie powstaje. Tryb `REFRESH` jest też używany przez czytających do odświeżenia pamięci, więc nie wolno wyłączyć `put` ogólnie. **Nie zmieniam; bez mierzalnego zysku.**
+
+**Punkt 5: `CacheRefresh.refreshAll(context)` w `saveCases`.** Ustawia tylko dwa pola kontekstu (`cacheUsage=REFRESH`, warstwy `ALL`): koszt zerowy. Jest potrzebne, gdy zwrotka powstaje (odświeżenie przy budowie wyniku i XML-i); przy `maxResults=0` nie ma efektu. Nie zmieniam (zysku brak, a przeniesienie zmienia kontekst żądania).
+
+**Aktualizacja (2026-12-05): poprawiono wszystkie pętle czekające.** Blokujące `Future.get()` zamiast sondowania wprowadzono też w `MrcList2CasesTransformer`, `CasesParamsSaver`, `Case2SubCaseExtractor` (po 15 ms) i `Case2SubCaseTransfer` (40 ms), obok `Cases2MrcListTransformer`. `Case2SubListModifier` i `MrcCaseResultSaver` czekały już blokująco. Pomiar po wdrożeniu: `lat267.sh` (odczyt) i opóźnienie `save` jednej sprawy (zapis).
+
+### Pomiar po wdrożeniu 3.0.4.74 (2026-12-05)
+
+`mercury-node1` na 3.0.4.74 (blokujące `Future.get()` we wszystkich pętlach), `mercury-node2` na 3.0.4.70.
+
+**Odczyt, `findByIdList` (`lat267.sh`, REFRESH, 5 powtórzeń, ustabilizowane wartości):**
+
+| Liczba spraw | 3.0.4.70 (node2) | 3.0.4.74 (node1) |
+|---|---|---|
+| 1 | 48 ms | 13 ms |
+| 10 | 48 ms | 16 ms |
+| 100 | 51 ms | 23–27 ms |
+
+**Porównanie odpowiedzi** (`cmp267-all.sh`, 10 przypadków): po pominięciu kolejności tablic wszystkie równe; kolejność w listach zagnieżdżonych identyczna, kolejność najwyższego poziomu bywa inna także między dwoma węzłami 3.0.4.70.
+
+**Zapis (`CaseBusinessExtRest/save`, `save267.sh`, `maxResults=0`, istniejące `FsmAgreement`, 6 powtórzeń):** 1 sprawa: ok. 68–85 ms (node1) wobec 90–100 ms (node2); 10 spraw: ok. 210–235 ms wobec 315–350 ms. **Zastrzeżenie:** odpowiedź pokazuje niezmienioną wartość pola (`number`) i `lastModifyDate`, a `max(scn)` w `igo_da_cases` się nie zmienia, więc zapis nie zmieniał danych (ścieżka walidacji i budowy odpowiedzi bez zapisu do bazy; przyczyny nie ustalono). Pomiar zapisu z rzeczywistą zmianą wymaga importu (`lu2hgdb-load`) albo poprawnego zapisu aktualizacji. Wynik odczytu jest wiarygodny; wynik zapisu traktować jako orientacyjny.
+
+**Korekta pomiaru zapisu (2026-12-05).** Poprzednie zapisy nie zmieniały danych, bo w `mrcCaseHeader` brakowało `dirty=true` (podpowiedź autora). Z `dirty=true` i zmienionym polem tekstowym zapis tworzy nową wersję sprawy (`max(scn)` rośnie, liczba wierszy +1), a ponowny zapis tej samej, już zamkniętej wersji kończy się błędem („The case with the identifier ... is closed and has a newer version”), więc każde powtórzenie musi dotyczyć innej sprawy. Pomiar powtórzony na świeżych sprawach `FsmAgreement` (6 powtórzeń na serię, po jednej sprawie albo po 5 na wywołanie, `CaseBusinessExtRest/save`, `maxResults=0`):
+
+| Spraw w wywołaniu | 3.0.4.70 (node2) | 3.0.4.74 (node1) |
+|---|---|---|
+| 1 | 172–276 ms (ustabilizowane ok. 175) | 155–510 ms (ustabilizowane ok. 155–190) |
+| 5 | 350–521 ms | 286–409 ms |
+
+Różnica wynosi ok. 10–25 ms na wywołanie (zgodnie z usuniętymi czekaniami 15 ms), ale szum jest duży, a pierwsze powtórzenie jest wolniejsze (rozgrzewka). `CaseBusinessExtRest/save` zwraca zapisaną sprawę (`dto`) także przy `maxResults=0`, więc ten pomiar nie sprawdza pominięcia zwrotki z etapu 1; ją zmierzy dopiero import `lu2hgdb-load` (`CaseBusinessRest.saveList`). Skrypt: `~/lu2hgdb-run/save267.sh`.
