@@ -63,8 +63,42 @@ Raport nie zawiera wartości z danych osobowych; nazwy pól i zapytań z indeksu
 - Bez błędów. Czas całego testu danej liczby klientów: 5,7 s (1), 7,7 s (4), 11,1 s (8), czyli 8 klientów zrobiło 8 razy więcej pracy w niecałe dwa razy dłuższym czasie.
 - Dominuje panel P3 (grupowanie po mieście, setki tysięcy trafień): ok. 385 ms przy jednym kliencie, 833 ms przy ośmiu; pozostałe panele zostają poniżej 40 ms (p50) przy 8 klientach.
 - Na próbce 328 tys. spraw (27.11) P3 miał p50 ok. 42 ms, więc 22 mln daje ok. 9 razy dłuższy czas tego panelu.
-- Pojedynczy przebieg bez powtórzeń i bez porównania z Lucene 7.5 (brak indeksu 22 mln zbudowanego na kodzie 3.0.4.44).
-- **[DO UZUPEŁNIENIA]**: porównanie z wariantem (a) Lucene 7.5 na tych samych 22 mln, wnioski o `ExactTotalHitsSearch` i `totalHitsThreshold`. Wyniki: `~/lu2hgdb-run/bench-lucene/r3-runner-mh500k` i `r3-node1` na masterze (zapytania zawierają dane z indeksu, nie kopiować do repozytorium).
+- Pojedynczy przebieg (drugi przebieg tego samego kodu i indeksu, przeplatany z pomiarem 7.5, w tabeli niżej).
+
+**Porównanie Lucene 7.5.0 i 9.12.3 na indeksach 22 mln spraw (5.12.2026, ten sam komputer, te same testy `LuceneCalibrationPerfTest` i `LuceneConcurrencyPerfTest`, przebiegi na zmianę, `maxHits` 1 000 000, Xmx 6 GB):**
+
+- **(b) Lucene 7.5.0:** kod z commitu `147a8de8b` (ostatni przed migracją, zbudowany w osobnym katalogu `D:\Temp\Local\hgdb257-l7src` z własnym `project.local.repo`), indeks **oryginalny INEA** `F:\mercury-indexes90705_Case_3.0` (22 028 880 dokumentów, dane niezanonimizowane, format Lucene 7, którego Lucene 9 nie otwiera).
+- **(c) Lucene 9.12.3:** kod `hgdb-257c`, indeks **r3** (21 992 610 dokumentów, dane zanonimizowane, zbudowany z bazy).
+- **Zastrzeżenie:** to nie są te same dane. Wartości pól są zanonimizowane, a daty przesunięte (`DATE_RESCHEDULING=399`), więc rozkłady trafień i zapytania wygenerowane z indeksu różnią się. Porównujemy zagregowane czasy i wzorce, nie poszczególne zapytania.
+
+Kalibracja planów (41 zapytań wygenerowanych z każdego indeksu, 3 powtórzenia, wszystkie ze statusem OK, 0 `DIFFERENT_RESULTS`):
+
+| Wariant | Czas pomiaru | Suma `rootFirst` | Suma `childFirst` | Suma najlepszego planu stałego |
+|---|---|---|---|---|
+| (b) 7.5.0 + INEA | 568,7 s | 158,0 s | 17,7 s | 16,9 s |
+| (c) 9.12.3 + r3 | 563,2 s | 162,3 s | 18,3 s | 17,2 s |
+
+- Czasy planów są **praktycznie takie same** (różnica 1–3%, w granicach szumu przy innych zapytaniach). Plan „dziecko najpierw” jest ok. 9 razy tańszy od „korzenia najpierw” w obu wariantach.
+- Z limitem `maxHits` 1 000 000 oba warianty mają 41 z 41 zapytań OK. Dwa zapytania z różnymi wynikami planów z pomiaru przy limicie 500 000 (obserwacja 244) przestają się różnić, bo ich zbiór korzeni (550 981 trafień) przekraczał 500 000.
+
+Współbieżność (pulpit 6 paneli, 10 odświeżeń na klienta; p50 / p95 w ms; pliki `pomiar-wspolbieznosc-lucene75-inea-2026-12-05.csv` i `...-lucene9-r3-przebieg2-2026-12-05.csv`):
+
+| Panel | 1 klient 7.5 | 1 klient 9 | 4 klientów 7.5 | 4 klientów 9 | 8 klientów 7.5 | 8 klientów 9 |
+|---|---|---|---|---|---|---|
+| P1 miesiąc FSO 365d | 255 / 391 | 25 / 73 | 314 / 416 | 29 / 73 | 448 / 615 | 35 / 149 |
+| P2 dzień FSO 30d | 77 / 102 | 26 / 85 | 92 / 137 | 32 / 85 | 129 / 179 | 35 / 144 |
+| P3 miasto adresów 365d | 334 / 404 | 358 / 577 | 443 / 561 | 518 / 640 | 574 / 745 | 767 / 874 |
+| P4 suma ceny FSO 7d | 117 / 179 | 31 / 51 | 143 / 209 | 29 / 69 | 182 / 296 | 33 / 145 |
+| P5 tabela Poznań+Rfs | 154 / 330 | 20 / 44 | 178 / 253 | 22 / 67 | 264 / 372 | 27 / 98 |
+| P6 tabela Leszno+Vrf | 33 / 89 | 20 / 47 | 36 / 65 | 23 / 68 | 42 / 94 | 26 / 135 |
+| **Pulpit** | 1013 / 1498 | 493 / 879 | 1237 / 1497 | 690 / 831 | 1648 / 2136 | 1013 / 1119 |
+| Czas testu | 10,7 s | 5,4 s | 12,7 s | 7,2 s | 17,0 s | 10,2 s |
+
+- **Nie wyciągać z tej tabeli wniosku, że Lucene 9 jest szybszy.** Paneli P1, P2, P4 i P5 (zakresy dat liczone od końca danych, filtry po statusie) dotyczą innych danych: zanonimizowane i przesunięte daty dają inną liczbę trafień niż w oryginale INEA, więc różnica rzędu 10 razy wynika głównie z danych. Pomiar nie rozdziela wpływu wersji Lucene od wpływu danych.
+- Panel P3 (grupowanie po mieście, setki tysięcy trafień) jest porównywalny i **w Lucene 9 jest nieco wolniejszy** (p50 358 wobec 334 ms przy 1 kliencie, 767 wobec 574 ms przy 8), podobnie jak w pomiarze na próbce 328 tys. z 27.11 (współbieżność: (c) lekko wolniejszy).
+- Aby rozdzielić wersję od danych, trzeba zbudować indeks Lucene 7.5 z tej samej bazy (kod 3.0.4.44, jak w pomiarze z 27.11) i powtórzyć pomiar; tego nie zrobiono.
+- **Wniosek wstępny:** na planach zapytań (kalibracja) Lucene 9 jest równoważny 7.5 w granicach 1–3%; różnica wydajności na panelach z grupowaniem (P3) jest niewielka na niekorzyść 9 i wymaga pomiaru na tych samych danych.
+- **[DO UZUPEŁNIENIA]**: wnioski o `ExactTotalHitsSearch` i `totalHitsThreshold` (nie badano).
 
 ## 5. Budowa indeksu
 
@@ -96,7 +130,8 @@ Zadanie 257 dostarczyło infrastrukturę, z której korzystają kolejne zadania:
 
 ## 9. Otwarte kwestie
 
-- 2 z 41 zapytań z różnymi wynikami planów (obserwacja 244); 41 z 41 z wcześniejszych pomiarów wyjaśnione (obserwacja 243).
+- 41 z 41 `DIFFERENT_RESULTS` z wcześniejszych pomiarów wyjaśnione (obserwacja 243), a 2 z 41 przy limicie 500 000 wyjaśnione limitem (obserwacja 244: przy `maxHits` 1 000 000 wszystkie 41 OK).
+- Porównanie 7.5 i 9 na tych samych danych (indeks 7.5 zbudowany z bazy kodem 3.0.4.44): oba warianty mierzyliśmy na różnych zbiorach (INEA i r3).
 - Braki dokumentów w indeksie względem bazy (45, 19, 25) i brak przeładowania indeksu na węźle przy komunikacie `GOTOWE` (węzeł 3 w 3.0.4.65, węzeł 1 w 3.0.4.68; obserwacje 239 i 240).
 - Wpływ zmian parametrów wirtualek (kolejki kart sieciowych, firewall, CPU) na pomiary z 29.11: powtórzenie.
 
