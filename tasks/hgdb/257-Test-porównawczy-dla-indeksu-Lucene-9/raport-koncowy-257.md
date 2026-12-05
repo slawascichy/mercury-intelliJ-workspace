@@ -31,7 +31,20 @@ Raport nie zawiera wartości z danych osobowych; nazwy pól i zapytań z indeksu
 - Zbiory: (1) próbka 328 039 spraw (`porownanie-lucene-7-vs-9-2026-11-27.md`), (2) pełny import 21 992 600 spraw (28–29.11, 3.0.4.58), (3) kolejne pełne importy
   1–2.12 (3.0.4.63), 2–3.12 (3.0.4.65), 3–4.12 (3.0.4.68). Porównanie importów: `docs/2026-12-04-przebieg-importu-22-mln.md`.
 - Zapytania: 41 z kalibracji zadania 119 (`queries.txt`), tryby planu `cost`, `rootFirst`, `none`; współbieżność: `LuceneConcurrencyPerfTest`.
-- Warunki pomiaru: **[DO UZUPEŁNIENIA]** (węzeł, pamięć, flagi `-Dperf.*`, konfiguracja `maxhits1m`).
+- Warunki pomiaru:
+  - **Porównanie (b) i (c) na komputerze lokalnym** (Maven, `mvn -o test -pl mercury-lucene-indexes -am`, lokalne kopie indeksów na dysku `F:`):
+    `-Dperf.query=true -Dperf.maxResults=1000000 -Duser=scichy`, JVM testu `-Xmx6g`, `-Dmercury.config.file=/properties/scichy/test-mercury3.properties`,
+    `-Dsclogger.config.file=/properties/scichy/sclogger.properties`. Konfiguracja Lucene: (b) `test-lucene-inea-maxhits1m.properties`, (c)
+    `test-lucene-hgdb257-r3.properties` (oba z `lucene.query.maxHits=1000000`; „maxhits1m” oznacza ten limit zamiast domyślnego 10 000);
+    dla (c) dodatkowo `-Dperf.typeCodeCaseSensitive=true` (indeks z bazy zachowuje wielkość liter w kodach typów).
+    Kalibracja: `-Dperf.cal.generate=41 -Dperf.cal.runs=3`; współbieżność: `-Dperf.rounds=10 -Dperf.clients=1,4,8`. Przebiegi (b) i (c) szły
+    na zmianę (kalibracja b, c, współbieżność b, c); skrypt `cmp-lucene.sh`.
+  - **`ExactTotalHitsSearch`:** te same flagi i konfiguracja (c), tryby `-Dperf.ets.mode=EXACT|N1|CHECK` w kopii kodu z instrumentacją.
+  - **Benchmarki na klastrze** (`bench-lucene.sh calibrate`, indeks r3 na węźle, `-Xmx6g` narzędzia): `MAX_HITS=500000`, wpisywane do
+    `config/mercury.properties` na czas pomiaru, bo limit Dockera wynosi 10000 (obserwacja 243); największy korzeń ma 550 981 trafień, więc przy
+    500 000 dwa zapytania dają różnice planów (obserwacja 244), a przy 1 000 000 ich nie ma.
+  - Nie zapisano: pamięci RAM i procesora komputera lokalnego oraz wersji JDK poszczególnych przebiegów (do uzupełnienia, jeśli
+    mają wejść do publikacji).
 
 ## 3. Zgodność wyników
 
@@ -44,7 +57,103 @@ Raport nie zawiera wartości z danych osobowych; nazwy pól i zapytań z indeksu
   (poprzednio 86,3 s i 90,5 s). Różnice liczby trafień między planami są duże (np. 5 i 956; 10 294 i 10 000), więc nie wynikają z zaokrągleń. Pełny wynik: `263-*/analiza-importu-2026-12-03/bench-lc-report.txt`.
 - **Korekta (5.12.2026, obserwacje 243 i 244):** wynik „41 z 41 `DIFFERENT_RESULTS`” w trzech powyższych pomiarach był skutkiem błędu skryptu, nie indeksu: opcja `MAX_HITS` nie działała, więc `Context.maxResults` zostawało na 10000 (`mercury.query.maxHits` w podzie), a plan „korzeń najpierw” obcinał zbiór korzeni do 10000 (np. 23 wobec 574 trafień). Po poprawce `bench-lucene.sh` (limit 500000 wpisywany do `config/mercury.properties` na czas pomiaru) na indeksie r3 (21 992 610 dokumentów, komplet względem bazy): **39 OK i 2 `DIFFERENT_RESULTS`** (116 029 wobec 116 036 i 234 143 wobec 234 257 trafień, `truncated=true`; przyczyna do zbadania, obserwacja 244). Wcześniejsze wnioski o `DIFFERENT_RESULTS` 41/41 uznać za nieważne.
 - Do pomiarów na węzłach: po podmianie indeksu na r3 węzły 1 i 2 zwracają 21 992 610, a **węzeł 3 pracuje na `Case.old-full`** (JVM ma zmapowane pliki ze starego katalogu, 21 992 578 trafień; restart nie pomógł, przyczyna nieznana). Przed pomiarami na węźle trzeba sprawdzić `verify`.
-- **[DO UZUPEŁNIENIA]**: tabela per zapytanie (liczba trafień (b) i (c), bez treści zapytań).
+- **Trafienia i plany per zapytanie** (kalibracja 41 zapytań, `-Dperf.cal.generate=41`, bez treści zapytań). **Uwaga:** zapytania
+  kalibracji są generowane z danych danego indeksu (inne wartości i inne pola w (b) i (c): szablony nie zgadzają się dla żadnego z 41
+  numerów), więc wiersze o tym samym numerze **nie są tym samym zapytaniem** i tabel nie wolno zestawiać wiersz do wiersza. Tabele
+  pokazują, że w obu indeksach wszystkie 41 zapytań ma zgodne plany (`OK`), a żadne nie jest obcięte; porównanie (b) i (c) działa więc
+  na sumach czasów (sekcja 4), nie na zapytaniach.
+
+  Tabela (c): Lucene 9.12.3, indeks r3 z bazy (21 992 610 spraw), limit 1 000 000:
+
+| Q | Status planów | Trafienia | Obcięte | rootFirst [ms] | childFirst [ms] | najlepszy stały plan [ms] | korzenie @1 mln | dzieci @1 mln |
+|---|---|---|---|---|---|---|---|---|
+| Q01 | OK | 527 | false | 3711 | 46 | 46 | 224803 | 576 |
+| Q02 | OK | 2343 | false | 5792 | 63 | 63 | 379595 | 2232 |
+| Q03 | OK | 7591 | false | 8592 | 103 | 103 | 550981 | 10895 |
+| Q04 | OK | 7124 | false | 8649 | 190 | 190 | 550981 | 53375 |
+| Q05 | OK | 108310 | false | 9135 | 1211 | 1211 | 550981 | 116063 |
+| Q06 | OK | 37085 | false | 9122 | 929 | 929 | 550981 | 236398 |
+| Q07 | OK | 137666 | false | 4618 | 1656 | 1656 | 224803 | 239354 |
+| Q08 | OK | 2270 | false | 2954 | 540 | 540 | 44725 | 236398 |
+| Q09 | OK | 10221 | false | 3131 | 569 | 569 | 18322 | 239354 |
+| Q10 | OK | 290 | false | 2815 | 518 | 518 | 5283 | 239354 |
+| Q11 | OK | 375 | false | 16643 | 244 | 244 | 541 | 143038 |
+| Q12 | OK | 442 | false | 203 | 517 | 203 | 512 | 239354 |
+| Q13 | OK | 940 | false | 3644 | 27 | 27 | 224803 | 642 |
+| Q14 | OK | 2940 | false | 3603 | 41 | 41 | 224803 | 2130 |
+| Q15 | OK | 4694 | false | 5643 | 50 | 50 | 379595 | 4601 |
+| Q16 | OK | 15371 | false | 5700 | 132 | 132 | 379595 | 14924 |
+| Q17 | OK | 49380 | false | 3900 | 521 | 521 | 224803 | 65618 |
+| Q18 | OK | 115484 | false | 4511 | 1419 | 1419 | 224803 | 201632 |
+| Q19 | OK | 21591 | false | 3678 | 728 | 728 | 201632 | 236398 |
+| Q20 | OK | 19539 | false | 3397 | 638 | 638 | 33043 | 239354 |
+| Q21 | OK | 12034 | false | 1430 | 559 | 559 | 12044 | 184624 |
+| Q22 | OK | 1524 | false | 1328 | 465 | 465 | 1845 | 184624 |
+| Q23 | OK | 484 | false | 133 | 359 | 133 | 512 | 133568 |
+| Q24 | OK | 338 | false | 397 | 457 | 397 | 344 | 184624 |
+| Q25 | OK | 696 | false | 3595 | 26 | 26 | 224803 | 529 |
+| Q26 | OK | 2389 | false | 3647 | 38 | 38 | 224803 | 2017 |
+| Q27 | OK | 2960 | false | 3680 | 47 | 47 | 224803 | 5195 |
+| Q28 | OK | 8952 | false | 3794 | 111 | 111 | 224803 | 13371 |
+| Q29 | OK | 62672 | false | 3917 | 531 | 531 | 224803 | 62672 |
+| Q30 | OK | 208391 | false | 4565 | 1834 | 1834 | 224803 | 133568 |
+| Q31 | OK | 101056 | false | 2576 | 1217 | 1217 | 128611 | 184624 |
+| Q32 | OK | 38479 | false | 2305 | 732 | 732 | 40127 | 184624 |
+| Q33 | OK | 1400 | false | 1620 | 334 | 334 | 8154 | 143038 |
+| Q34 | OK | 3631 | false | 1415 | 339 | 339 | 4076 | 133568 |
+| Q35 | OK | 8 | false | 24 | 278 | 24 | 512 | 108162 |
+| Q36 | OK | 0 | false | 15 | 201 | 15 | 0 | -1 |
+| Q37 | OK | 494 | false | 3600 | 22 | 22 | 224803 | 504 |
+| Q38 | OK | 1845 | false | 3617 | 32 | 32 | 224803 | 1845 |
+| Q39 | OK | 6580 | false | 3663 | 61 | 61 | 224803 | 4852 |
+| Q40 | OK | 12044 | false | 3655 | 92 | 92 | 224803 | 12044 |
+| Q41 | OK | 43392 | false | 3886 | 376 | 376 | 224803 | 44725 |
+
+  Tabela (b): Lucene 7.5.0, indeks INEA (22 028 880 dokumentów), limit 1 000 000 (konfiguracja `maxhits1m`):
+
+| Q | Status planów | Trafienia | Obcięte | najlepszy stały plan [ms] |
+|---|---|---|---|---|
+| Q01 | OK | 2832 | false | 74 |
+| Q02 | OK | 18155 | false | 158 |
+| Q03 | OK | 7591 | false | 112 |
+| Q04 | OK | 6952 | false | 209 |
+| Q05 | OK | 99678 | false | 1082 |
+| Q06 | OK | 37085 | false | 847 |
+| Q07 | OK | 137666 | false | 1555 |
+| Q08 | OK | 42452 | false | 796 |
+| Q09 | OK | 86 | false | 543 |
+| Q10 | OK | 1236 | false | 556 |
+| Q11 | OK | 557 | false | 461 |
+| Q12 | OK | 558 | false | 296 |
+| Q13 | OK | 864 | false | 27 |
+| Q14 | OK | 2343 | false | 32 |
+| Q15 | OK | 5241 | false | 45 |
+| Q16 | OK | 15371 | false | 96 |
+| Q17 | OK | 237995 | false | 1457 |
+| Q18 | OK | 219569 | false | 1434 |
+| Q19 | OK | 21591 | false | 696 |
+| Q20 | OK | 2270 | false | 512 |
+| Q21 | OK | 7056 | false | 419 |
+| Q22 | OK | 3631 | false | 326 |
+| Q23 | OK | 156 | false | 228 |
+| Q24 | OK | 309 | false | 140 |
+| Q25 | OK | 691 | false | 23 |
+| Q26 | OK | 2940 | false | 34 |
+| Q27 | OK | 10515 | false | 65 |
+| Q28 | OK | 15289 | false | 105 |
+| Q29 | OK | 40690 | false | 225 |
+| Q30 | OK | 115484 | false | 1140 |
+| Q31 | OK | 89896 | false | 745 |
+| Q32 | OK | 38479 | false | 627 |
+| Q33 | OK | 553 | false | 433 |
+| Q34 | OK | 466 | false | 202 |
+| Q35 | OK | 927 | false | 388 |
+| Q36 | OK | 378 | false | 287 |
+| Q37 | OK | 981 | false | 25 |
+| Q38 | OK | 923 | false | 27 |
+| Q39 | OK | 2299 | false | 42 |
+| Q40 | OK | 1724 | false | 43 |
+| Q41 | OK | 49390 | false | 404 |
 
 ## 4. Wydajność zapytań
 
@@ -107,7 +216,27 @@ Współbieżność (pulpit 6 paneli, 10 odświeżeń na klienta; p50 / p95 w ms;
 - Panel P3 (grupowanie po mieście, setki tysięcy trafień) jest porównywalny i **w Lucene 9 jest nieco wolniejszy** (p50 358 wobec 334 ms przy 1 kliencie, 767 wobec 574 ms przy 8), podobnie jak w pomiarze na próbce 328 tys. z 27.11 (współbieżność: (c) lekko wolniejszy).
 - Aby rozdzielić wersję od danych, trzeba zbudować indeks Lucene 7.5 z tej samej bazy (kod 3.0.4.44, jak w pomiarze z 27.11) i powtórzyć pomiar; tego nie zrobiono.
 - **Wniosek wstępny:** na planach zapytań (kalibracja) Lucene 9 jest równoważny 7.5 w granicach 1–3%; różnica wydajności na panelach z grupowaniem (P3) jest niewielka na niekorzyść 9 i wymaga pomiaru na tych samych danych.
-- **[DO UZUPEŁNIENIA]**: wnioski o `ExactTotalHitsSearch` i `totalHitsThreshold` (nie badano).
+- **`ExactTotalHitsSearch` i `totalHitsThreshold` (5.12.2026, indeks r3, 41 zapytań kalibracji × 3 powtórzenia i pulpit współbieżności):**
+  zbadano kopię kodu z instrumentacją (poza repozytorium) w trzech trybach: EXACT (obecny, `totalHitsThreshold = Integer.MAX_VALUE`),
+  N1 (próg `numHits + 1`) i CHECK (oba warianty na tym samym zapytaniu, porównanie wyników).
+
+  | Tryb | Wywołania | Z liczbą trafień > `numHits` | Czas wyszukiwania w `ExactTotalHitsSearch` | Różnica wyniku |
+  |---|---|---|---|---|
+  | EXACT | 117 153 | 0 | 68,9 s | n/d |
+  | N1 | 117 153 | 0 | 59,9 s | n/d |
+  | CHECK | 117 153 | 0 | EXACT 59,1 s, N1 58,7 s | 0 (liczba trafień i obcięcie) |
+
+  - Funkcja jest wołana tylko dla zapytań zagnieżdżonych (`runNestedQuery`, `collectSubResultsByCollection`), a w żadnym z 117 153
+    wywołań dziecko nie miało więcej trafień niż `numHits`. Próg `numHits + 1` nie ma więc czego skracać: ścieżka „dokładna liczba” i „próg”
+    liczy tyle samo dokumentów.
+  - Różnica 68,9 s wobec 59,9 s to kolejność przebiegów (EXACT szedł pierwszy, zimny), nie zysk: w trybie CHECK, gdzie oba warianty
+    liczą się w tym samym przebiegu, wynoszą 59,1 s i 58,7 s (0,6%). Współbieżność (suma p50 paneli): EXACT 1153 ms, N1 1157 ms (1 klient),
+    2054 i 2055 ms (8 klientów); CHECK ma niższe wartości (1007 i 1962 ms), co też wynika z kolejności przebiegów, bo różnica jest
+    niezależna od wariantu.
+  - **Wniosek:** na tym zbiorze zapytań (pulpit Grafany i kalibracja) zmiana `totalHitsThreshold` nie daje zysku i nie zmienia wyniku.
+    Zysk byłby możliwy tylko przy rodzicach z bardzo wieloma dziećmi (> `numHits`), a takich zapytań w tych zestawach nie ma.
+    Kod produkcyjny zostaje bez zmian. Zmianę należałoby rozważyć dopiero po znalezieniu zapytania z dużym zbiorem dzieci;
+    rejestracja obcięcia (`QueryTruncation.register`) wymaga dokładnej liczby tylko wtedy, gdy liczba trafień przekracza limit.
 
 ## 5. Budowa indeksu
 
@@ -119,9 +248,34 @@ Współbieżność (pulpit 6 paneli, 10 odświeżeń na klienta; p50 / p95 w ms;
 | 21 989 869 dok. (3.0.4.65) | (c) | 3313 s (3.0.4.63: 3655 s) | 5488 MB | | część potoku `DO_INDEX=1` |
 | 21 992 584 dok. (3.0.4.68) | (c) | 3455 s (58 min) | 5574 MB | 92 pliki | część potoku `DO_INDEX=1`, w podzie na dysku lokalnym, `CheckIndex` w porządku; w bazie 25 spraw więcej niż dokumentów |
 
-## 6. Wykres Ehcache z dwoma serwerami
+## 6. Chart Helm z dwoma serwerami Ehcache (Terracotta)
 
-**[DO UZUPEŁNIENIA]**: cel, konfiguracja (dwa serwery Terracotta), pomiar i wykres. Wymaga wolnego klastra (po zakończeniu importu).
+Chart z zadania mercury-docker 018 (`ehcache.servers: 2`, serwer aktywny i pasywny) wdrożono 5.12.2026 na `mercury-cluster`
+wybiórczo, bez `helm upgrade` (zmiana `HGDB_NODES` w `ehcache-node1/2`, usunięcie `ehcache-node3`, adres Terracotta w
+`mercury-node1..3`, init-container węzła 3 czeka na `ehcache-node2`). Po zmianie wszystkie pody wstały w ok. 4 min.
+Test awarii: usunięcie poda aktywnego serwera (`--force`, bez zakończenia sesji).
+
+| Sprawdzenie | Wynik |
+|---|---|
+| Przejęcie roli przez serwer pasywny | ok. 5–7 s (19:27:28 → 19:27:35; `PASSIVE-STANDBY` → `ACTIVE-COORDINATOR`) |
+| Ponowne połączenie węzłów Mercury z nowym aktywnym | **nie następuje**: po ok. 16 s „Lease lost, so closing connection”, potem „reconnection complete connected:false” i zamknięcie klienta Terracotty; okno 120 s serwera kończy się „All dead clients removed” |
+| Odpowiedź REST po awarii | węzły odpowiadają (zapytanie zakresowe), ale ich klastrowane cache Ehcache są rozłączone; przywrócenie wymaga restartu węzłów (przypuszczenie: wniosek z logów, bez testu obciążeniowego) |
+| Powrót zabitego serwera | **nie następuje**: nowy pod startuje jako niekonfigurowany, `config-tool` kończy się „Detected a mix of activated and unconfigured nodes”, 5 prób, „aktywacja klastra nie powiodła się”; pod i tak zgłasza gotowość (sonda TCP 9410) |
+
+Dodatkowe ustalenia:
+
+- Adres w `ehcacheDefault.xml` miał postać `terracotta://ehcache-node1:9410/clustered,ehcache-node2:9410/clustered`. Ehcache 3
+  oczekuje `terracotta://host1:9410,host2:9410/clustered`. Przy złej postaci klient zna tylko `ehcache-node1`
+  (w logu „reconnection … to [ehcache-node1/<unresolved>:9410]”). Po poprawie wartości zmiennej
+  `EHCACHE_TERRACOTA_CONNECTION` na `ehcache-node1:9410,ehcache-node2:9410/clustered` klient zna oba serwery, ale ponowne połączenie
+  nadal się nie udaje (powyżej: drugi test z 19:32).
+- Przypuszczenie (niezweryfikowane): dzierżawa (lease) klienta wygasa po ok. 15 s, a nowy aktywny serwer wchodzi w okno
+  ponownego łączenia dopiero po kilku sekundach; klient poddaje się, zanim nawiąże połączenie. Do sprawdzenia: dłuższy `lease`
+  w konfiguracji serwera i `connection-timeout` w `<terracotta:connection>`.
+- Chart 018 sam w sobie nie daje więc odporności na awarię serwera Ehcache: przejęcie po stronie serwerów działa, po stronie
+  klientów (Mercury) nie. Wniosek zapisano jako obserwację 245.
+- Stan po teście: `ehcache-node2` niekonfigurowany, węzły Mercury z rozłączonym Ehcache; klaster wymaga restartu (nie robiłem,
+  czekam na decyzję). Kopie obiektów sprzed zmiany: `~/k8s-test/backup-018` na masterze.
 
 ## 7. Wnioski i decyzje
 
