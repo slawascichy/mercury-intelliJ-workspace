@@ -1,0 +1,3 @@
+ 21992578 /tmp/idx-ids.txt
+ 21992610 /tmp/db-ids.txt
+ 43985188 total

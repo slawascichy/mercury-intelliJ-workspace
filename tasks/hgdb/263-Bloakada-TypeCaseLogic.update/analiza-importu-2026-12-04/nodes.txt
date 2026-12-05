@@ -1,0 +1,7 @@
+ehcache-node1-7768b874bb-mn6cv 0 19h
+ehcache-node2-67dc774d4c-27f99 0 19h
+ehcache-node3-cd8cc6bd-whkbn 0 19h
+mercury-node1-7875d76cfd-ff79b 0 11h
+mercury-node2-b59657f78-82r5r 0 11h
+mercury-node3-77c67bf747-vbxrr 0 11h
+postgres-db-6dcf55bc47-wcf2n 0 47h

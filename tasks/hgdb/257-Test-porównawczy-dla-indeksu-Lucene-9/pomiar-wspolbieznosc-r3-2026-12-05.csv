@@ -1,0 +1,22 @@
+klienci;panel;n;p50_ms;p95_ms;max_ms;bledy;czas_calosci_ms
+1;P1 miesiąc FSO 365d;10;34;83;83;0;5748
+1;P2 dzień FSO 30d;10;29;70;70;0;5748
+1;P3 miasto adresów 365d;10;385;514;514;0;5748
+1;P4 suma ceny FSO 7d;10;34;88;88;0;5748
+1;P5 tabela Poznań+Rfs;10;21;55;55;0;5748
+1;P6 tabela Leszno+Vrf;10;23;77;77;0;5748
+1;PULPIT;10;544;849;849;0;5748
+4;P1 miesiąc FSO 365d;40;34;123;154;0;7729
+4;P2 dzień FSO 30d;40;37;111;132;0;7729
+4;P3 miasto adresów 365d;40;547;669;706;0;7729
+4;P4 suma ceny FSO 7d;40;33;122;140;0;7729
+4;P5 tabela Poznań+Rfs;40;24;120;140;0;7729
+4;P6 tabela Leszno+Vrf;40;25;103;148;0;7729
+4;PULPIT;40;754;906;945;0;7729
+8;P1 miesiąc FSO 365d;80;40;180;228;0;11069
+8;P2 dzień FSO 30d;80;40;135;243;0;11069
+8;P3 miasto adresów 365d;80;833;1027;1128;0;11069
+8;P4 suma ceny FSO 7d;80;39;118;198;0;11069
+8;P5 tabela Poznań+Rfs;80;33;112;192;0;11069
+8;P6 tabela Leszno+Vrf;80;32;104;199;0;11069
+8;PULPIT;80;1058;1283;1500;0;11069

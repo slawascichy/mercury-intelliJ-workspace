@@ -1,0 +1,8 @@
+fsmgpsposition|12
+crsservice|8
+offer|4
+fsmservice|4
+slmgpsposition|1
+slmappmobiledetails|1
+fsmagreement|1
+fsmadditionalactivity|1
