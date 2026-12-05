@@ -5,9 +5,9 @@
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
 - mercury-lib: wydanie 3.0.4.34 zrobione
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
-- mercury: wydanie lokalne 3.0.4.70 zrobione
+- mercury: wydanie lokalne 3.0.4.71 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.32.58.1 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.50 zrobione
+- mercury-cmd: wydanie lokalne 3.1.4.51 zrobione
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
@@ -82,14 +82,14 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.70"
+export TAG_VERSION="3.0.4.71"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-263
+export BRANCH_VERSION=hgdb-257c
 git push origin ${BRANCH_VERSION}
 ```
 
@@ -199,6 +199,8 @@ hgdb:
 >257-Test-porównawczy-dla-indeksu-Lucene-9
    D260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting
    D263-Blokada-TypeCaseLogic.update
+267-Optymalizacja-zwrotki-metody-saveList
+268-[GUI]-Panel-Query-executor
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli

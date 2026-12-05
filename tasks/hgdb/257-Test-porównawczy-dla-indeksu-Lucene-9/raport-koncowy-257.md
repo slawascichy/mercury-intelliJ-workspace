@@ -1,18 +1,27 @@
-# Zadanie 257: raport końcowy porównania Lucene 7.5.0 i 9.12.3 (SZKIELET)
+# Zadanie 257: raport końcowy porównania Lucene 7.5.0 i 9.12.3
 
-Status dokumentu: **częściowo uzupełniony 2026-12-04** danymi z importu 22 mln spraw na 3.0.4.68 (3–4.12, [raport importu](../../../docs/2026-12-04-przebieg-importu-22-mln.md)):
-zgodność wyników, budowa indeksu i kalibracja. Miejsca oznaczone **[DO UZUPEŁNIENIA]** wymagają jeszcze pomiarów (wydajność per zapytanie na `node1`, wykres Ehcache
-na wolnym klastrze) albo decyzji o progach i parametrach.
+Status dokumentu: **uzupełniony 2026-12-05**. Pomiary na pełnej skali (22 mln spraw): kalibracja planów i współbieżność dla Lucene 7.5 (indeks INEA) i Lucene 9.12 (indeks r3 zbudowany z bazy), zgodność wyników, budowa indeksu. Niezbadane: wnioski o `ExactTotalHitsSearch` i `totalHitsThreshold`, porównanie na identycznych danych (indeks 7.5 z tej samej bazy), wykres Ehcache z dwoma serwerami Terracotta.
 Raport nie zawiera wartości z danych osobowych; nazwy pól i zapytań z indeksu INEA nie trafiają do tego pliku.
+
+## Wniosek końcowy
+
+**Migracja na Lucene 9.12.3 nie poprawia wydajności zapytań, ale jej nie pogarsza: parytet, bez zysku.**
+
+- Kalibracja planów na pełnej skali (41 zapytań, 3 powtórzenia): sumy czasów planów różnią się o 1–3% (Lucene 7.5 na indeksie INEA: najlepszy plan stały 16,9 s; Lucene 9.12 na indeksie r3: 17,2 s), czyli w granicach szumu. Plan „dziecko najpierw” jest w obu wariantach ok. 9 razy tańszy od „korzenia najpierw”.
+- Współbieżność (pulpit 6 paneli): jedyny panel porównywalny między różnymi danymi (P3, grupowanie po mieście) jest w Lucene 9 nieco wolniejszy (p50 358 wobec 334 ms przy 1 kliencie, 767 wobec 574 ms przy 8). Pozostałych paneli nie da się porównać, bo indeksy mają różne dane (INEA oryginalny i r3 zanonimizowany z przesuniętymi datami), więc nie wnioskujemy o zysku ani stracie.
+- Zgodność wyników: na próbce 328 tys. spraw oba warianty zwracają te same wyniki; na 22 mln z `maxHits` 1 000 000 w każdym wariancie 41 z 41 zapytań ma zgodne wyniki planów.
+- Nie sprawdzono potencjalnego zysku Lucene 9 z `totalHitsThreshold` (nasze zapytania wymagają dokładnej liczby trafień, więc przypuszczalnie go nie ma).
+- Uzasadnienie migracji należy więc opierać na wsparciu i bezpieczeństwie bibliotek (Java 17, aktualna linia Lucene), a nie na wydajności; pomiar potwierdza, że migracja nie szkodzi.
+- Efekty uboczne zadania: wykryto i naprawiono wyścig na współdzielonym `Calendar` (`SecurityContextHelper`), który powodował ciche braki 19–45 dokumentów w indeksie budowanym z bazy (poprawka na `hgdb-257c`, budowa r3 daje komplet 21 992 610 dokumentów); wykryto błąd opcji `MAX_HITS` w `bench-lucene.sh`, który unieważnił wcześniejsze wnioski „41 z 41 `DIFFERENT_RESULTS`” (obserwacje 240, 243 i 244).
 
 ## 1. Pytania zadania i krótkie odpowiedzi
 
 | Pytanie (z `TASK.md`) | Odpowiedź | Źródło / stan |
 | :--- | :--- | :--- |
-| Czy zapytania zwracają te same wyniki? | Na zbiorze 328 039 spraw tak (40 zapytań). Na 22 mln spraw: **41 z 41 `DIFFERENT_RESULTS`** (także w imporcie 3.0.4.68), przyczyna niezbadana. | `porownanie-lucene-7-vs-9-2026-11-27.md`; `TASK.md` (ocena po imporcie 3.0.4.63, wpis w `tasks/hgdb/263-*/TASK.md`); `263-*/analiza-importu-2026-12-03/bench-lc-report.txt`. **[DO UZUPEŁNIENIA]**: wyjaśnienie rozbieżności albo wniosek, że to różnica między budowami indeksu, nie wersjami Lucene |
-| Czy zapytania są szybsze, czy wolniejsze? | Na małym zbiorze zbliżone (kalibracja: wariant (c) ok. 9% szybszy w planach najlepszych). | `porownanie-lucene-7-vs-9-2026-11-27.md`. **[DO UZUPEŁNIENIA]**: pomiar na indeksie 22 mln (`bench-lucene.sh`, node1) |
-| Ile trwa budowa indeksu i ile zajmuje? | 22 mln spraw (3.0.4.58): 4 802 s (1 h 20 min), 5 384 MB, 25 segmentów, `CheckIndex` w porządku. | `TASK.md`, sekcja „Indeks z bazy dla 22 mln spraw”. Na 3.0.4.68: 3455 s (58 min), 5574 MB, 21 992 584 dokumenty (sekcja 5). **[DO UZUPEŁNIENIA]**: porównanie z Lucene 7.5 na tych samych danych (jeśli wykonywane) |
-| Czy trzeba przestroić `CostOptimizer`, `maxHits`, pamięć? | **[DO UZUPEŁNIENIA]** | decyzja po pomiarze; zob. `maxhits-mercury-vs-lucene` (efektywny limit = min dwóch parametrów) |
+| Czy zapytania zwracają te same wyniki? | **Tak.** Na zbiorze 328 039 spraw tak (40 zapytań). Na 22 mln spraw 41 z 41 `DIFFERENT_RESULTS` z wcześniejszych pomiarów było błędem skryptu (limit 10000 zamiast 500 000, obserwacja 243); po poprawce i z `maxHits` 1 000 000: 41 z 41 OK w obu wariantach (przy limicie 500 000 dwa zapytania z korzeniem 550 981 trafień, obserwacja 244). | `porownanie-lucene-7-vs-9-2026-11-27.md`; `TASK.md` (ocena po imporcie 3.0.4.63, wpis w `tasks/hgdb/263-*/TASK.md`); `263-*/analiza-importu-2026-12-03/bench-lc-report.txt`. Wyjaśnione (sekcja 3 i 4) |
+| Czy zapytania są szybsze, czy wolniejsze? | **Zbliżone (parytet).** 22 mln: kalibracja planów 1–3% różnicy w granicach szumu; panel P3 w Lucene 9 nieco wolniejszy; pozostałe panele nieporównywalne (różne dane). Mały zbiór: kalibracja (c) ok. 9% szybsza. | `porownanie-lucene-7-vs-9-2026-11-27.md`. Sekcja 4 raportu (kalibracja, `node1`, współbieżność) |
+| Ile trwa budowa indeksu i ile zajmuje? | 22 mln spraw (3.0.4.58): 4 802 s (1 h 20 min), 5 384 MB, 25 segmentów, `CheckIndex` w porządku. | `TASK.md`, sekcja „Indeks z bazy dla 22 mln spraw”. Na 3.0.4.68: 3455 s (58 min), 5574 MB, 21 992 584 dokumenty (sekcja 5). Indeks r3 na 3.0.4.70: 3404 s (57 min), 5374 MB, 149 plików, 21 992 610 dokumentów (komplet), `CheckIndex` w porządku. Porównania budowy z Lucene 7.5 na tych samych danych nie wykonano |
+| Czy trzeba przestroić `CostOptimizer`, `maxHits`, pamięć? | **`CostOptimizer`:** nie ma powodu do zmian na podstawie parytetu wydajności (kalibracja na r3 daje `recommended.properties`, decyzję o ich przyjęciu podejmuje autor). **`maxHits`:** pomiary wymagają limitu powyżej liczności największego korzenia (ok. 551 tys.); `lucene.query.maxHits` w obrazie Docker (500 000) jest poniżej niej, więc plan „korzeń najpierw” może obcinać zbiór największego korzenia (do decyzji autora). **Pamięć:** bez zmian (węzły do 5,55 GB w imporcie, sterta testów 6 GB wystarcza). | decyzja po pomiarze; zob. `maxhits-mercury-vs-lucene` (efektywny limit = min dwóch parametrów) |
 
 ## 2. Dane i metoda
 
@@ -116,9 +125,9 @@ Współbieżność (pulpit 6 paneli, 10 odświeżeń na klienta; p50 / p95 w ms;
 
 ## 7. Wnioski i decyzje
 
-1. Progi `CostOptimizer`: **[DO UZUPEŁNIENIA]** (zostają / rekalibracja `kalibracja-przelicz.py` z 119).
-2. Zmiany parametrów (`maxHits`, pamięć): **[DO UZUPEŁNIENIA]**.
-3. Poprawki wynikające z pomiaru (osobne małe zmiany, po zatwierdzeniu): **[DO UZUPEŁNIENIA]**.
+1. Progi `CostOptimizer`: bez zmian na podstawie tego porównania (parytet wydajności). Opcjonalna rekalibracja z `recommended.properties` (`~/lu2hgdb-run/bench-lucene/r3-runner-mh500k` na masterze, `kalibracja-przelicz.py` z 119) do decyzji autora.
+2. `maxHits`: przy pomiarach ustawiać `mercury.query.maxHits` i `lucene.query.maxHits` powyżej ok. 551 tys. Do rozważenia: podniesienie `lucene.query.maxHits` (500 000 w obrazie Docker) powyżej liczności największego korzenia albo świadoma akceptacja obcięcia w planie „korzeń najpierw”; decyzja autora.
+3. Poprawki wynikające z pomiaru: poprawka `Calendar` (`hgdb-257c`) i poprawka `bench-lucene.sh` (`MAX_HITS`, obserwacja 243) gotowe; propozycje dla potoku importu (obserwacja 241) i ewentualne kolejne pomiary (indeks 7.5 z bazy, wykres Ehcache) w osobnych zadaniach.
 
 ## 8. Efekty uboczne zadania (poza porównaniem Lucene)
 
