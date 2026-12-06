@@ -180,6 +180,7 @@ def main():
     for p in existing:
         after += numbers_of(read(os.path.join(DOCS, p)).split("\n"))
     expected = sorted(total_before + [n for p in existing for n in numbers_of(read(os.path.join(DOCS, p)).split("\n"))])
+    after.sort()
     if after != expected:
         print("BŁĄD kontroli: numery po archiwizacji nie zgadzają się z numerami sprzed. Nic nie zapisano.")
         return 3

@@ -110,3 +110,11 @@ Wszystkie wykonane tylko do odczytu przez `CaseSearchExtRest/searchByQuery` (wę
   - Zależność od zadania 269 (konwersja `MrcObject` → `CcrtoPropertyCase`) bez zmian.
 - **Gałąź:** `hgdb-268` do założenia po zamknięciu `hgdb-267` (PR i merge po stronie autora) i z aktualnego `master`; `hgdb-257c` w `mercury` do ustalenia, czy jest zamknięta.
 - Pierwszy krok kodu (propozycja): `outputType` w `SearchByQueryWithResultTypeRequest` i rozgałęzienie w `CaseSearchExtRest.searchByQuery`, potem panel.
+
+## Obserwacja 246: kolejność wyniku `findByIdList` (decyzja autora 2026-12-06, w ramach 268)
+
+Kolejność wyniku ma być taka jak lista identyfikatorów w kryterium (lista bywa już posortowana innymi kryteriami, więc zachowanie jej jest oczekiwane); brak gwarancji to błąd.
+
+- **Przyczyna:** `MDataDAOSupport.baseFindByIdList` (`where id in (:idList)`, paczki po `DAOConstants.PACKAGE_SIZE`) zwraca wiersze w kolejności zależnej od planu zapytania. Dalsza ścieżka kolejność zachowuje: `CaseBusiness.findByIdList` → `transform2MrcList` → `Cases2MrcListTransformer` (paczki łączone w kolejności listy). Wyszukiwanie po indeksie (`MSearchProvider`, `resultOrderMap`) kolejność już gwarantuje, więc `searchByQuery` nie jest dotknięte.
+- **Poprawka (`mercury-dao`, gałąź `hgdb-268`):** `baseFindByIdList` sortuje wynik stabilnie według pozycji identyfikatora w liście (`sortByIdListOrder`); wiersze spoza listy na koniec. Dotyczy wszystkich DAO opartych na `MDataDAOSupport`/`MBigDataDAOSupport` (m.in. `Case`, `Case2SubCase`). Kompilacja `mercury-dao` przechodzi; testu jednostkowego nie dodano (wymaga bazy).
+- **Do sprawdzenia po wydaniu:** `findByIdList` tej samej listy 100 identyfikatorów na trzech węzłach (kolejność identyczna i zgodna z listą), `cmp267-all.sh` (bez pomijania kolejności tablic).

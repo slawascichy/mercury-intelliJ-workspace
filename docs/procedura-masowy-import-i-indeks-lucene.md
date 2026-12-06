@@ -68,7 +68,7 @@ Od zadania 260 usługi zdalne (`/remoting`) i SOAP wymagają **klienta z własny
 - **Token klastra** (`SECURITY_TOKEN` w ConfigMapie `mercury-hgdb`) nie może być przykładem z README (`3e67…`, był publicznie znany). Jego zmiana wymaga restartu **wszystkich** węzłów (z różnymi tokenami SLAVE-y nie łączą się z MASTER-em do chwili wymiany ostatniego). Na klastrze testowym wymieniono go przy wdrożeniu 3.0.4.58.
 - Narzędzie `lu2hgdb-full.sh` w wersjach z zadania 260 odmawia startu bez `LOAD_CLIENT_TOKEN` (`preflight` to sprawdza).
 
-## Zatory w bazie podczas importu i ich zdejmowanie (obserwacja 230, zadanie 263)
+## Zatory w bazie podczas importu i ich zdejmowanie (obserwacja 230, zadanie 263; [archiwum](obserwacje_poprawione_stan_na_2026-12-06.md))
 
 W pełnym imporcie wystąpiły **cztery zatory**, które zatrzymały ładowanie na 14 h 04 min, 53, 14 i 12 min (razem 15,4 h). Ten czas nie jest wliczony do żadnych statystyk importu. Zator nie zgłasza błędu: ładowarki czekają, a baza nie wykrywa zakleszczenia, bo część czekania jest w JVM.
 

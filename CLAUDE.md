@@ -49,8 +49,12 @@ ich utworzenia. Przed oparciem się na nich sprawdź w POM-ach, czy stan się ni
   Java, opis z POM), tabela modułów (moduł, nazwa, pliki Java main/test, pakiety, opis),
   diagram `mermaid` zależności, stos technologiczny, budowanie, na końcu linia `Źródło: …`.
 - Moduły spoza reaktora Maven oznaczaj ⚠️.
-- Spostrzeżenia i propozycje zmian dopisuj do `docs/obserwacje.md` z kolejnym numerem (największy numer z `obserwacje.md`
-  i ze wszystkich archiwów `docs/obserwacje_poprawione_stan_na_<data>.md`, plus 1; numeracja jest ciągła).
+- Spostrzeżenia i propozycje zmian dopisuj do `docs/obserwacje.md` z kolejnym numerem. Ostatnio nadany numer jest w
+  `docs/obserwacje_counter.txt` (jedna liczba): odczytaj go, nadaj numer plus 1 i od razu zapisz nowy numer w tym pliku.
+  Numeracja jest ciągła i nie zależy od kolejności wierszy ani sekcji; nie szukaj maksimum w `obserwacje.md` ani w archiwach
+  `docs/obserwacje_poprawione_stan_na_<data>.md` (liczbę można sprawdzić tylko kontrolnie). Nowe obserwacje z nowego zadania
+  wpisuj do **własnej sekcji** `## <temat> (zadanie N, RRRR-MM-DD)` na końcu pliku, z nagłówkiem tabeli jak w pozostałych
+  sekcjach, a nie do ostatniej istniejącej tabeli; obserwacje z kolejnych zadań nie mają zbierać się w jednej długiej tabeli.
   Zrealizowane oznaczaj ✅, zamiast je usuwać. Znacznik ✅ stawiaj na początku **ostatniej kolumny** wiersza
   („Propozycja”), przed jej opisem, a potem data i krótki opis wykonania. Komórki z numerem nie zmieniaj. Nie dodawaj
   kolumny statusu. Obserwację wycofaną (np. wpisaną przez pomyłkę) oznacz ❌ w tym samym miejscu, z datą i powodem wycofania,

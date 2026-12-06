@@ -1,6 +1,6 @@
 # Przebieg importu 22 mln spraw na klastrze (zadanie 257)
 
-Artykuł opisuje pełny import danych INEA (21 992 599 spraw) na klastrze testowym `mercury-cluster` w dniach 28–29.11.2026. Pokazuje, jak zmieniało się tempo ładowania, od czego zależał czas załadowania jednej sprawy i jak lepiej szacować czas do końca. Statystyki pomijają przestoje wywołane blokadą w bazie (obserwacja 230, zadanie 263). Procedurę importu opisuje [procedura-masowy-import-i-indeks-lucene.md](procedura-masowy-import-i-indeks-lucene.md), a narzędzie [lu2hgdb-instrukcja.md](lu2hgdb-instrukcja.md).
+Artykuł opisuje pełny import danych INEA (21 992 599 spraw) na klastrze testowym `mercury-cluster` w dniach 28–29.11.2026. Pokazuje, jak zmieniało się tempo ładowania, od czego zależał czas załadowania jednej sprawy i jak lepiej szacować czas do końca. Statystyki pomijają przestoje wywołane blokadą w bazie (obserwacja 230, zadanie 263; [archiwum](obserwacje_poprawione_stan_na_2026-12-06.md)). Procedurę importu opisuje [procedura-masowy-import-i-indeks-lucene.md](procedura-masowy-import-i-indeks-lucene.md), a narzędzie [lu2hgdb-instrukcja.md](lu2hgdb-instrukcja.md).
 
 Wszystkie godziny są w UTC (czas lokalny w Polsce to UTC+1).
 
