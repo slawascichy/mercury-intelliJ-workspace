@@ -1,0 +1,6 @@
+      1 [6529] ERROR:  syntax error at or near "2" at character 72
+      1 [6427] ERROR:  trailing junk after numeric literal at or near "1279228igo_da_cases1279228" at character 71
+      1 [6418] ERROR:  syntax error at end of input at character 69
+      1 [6408] ERROR:  column "last_modify_date" does not exist at character 12
+      1 [6401] ERROR:  column "last_modify_date" does not exist at character 12
+      1 [6391] ERROR:  syntax error at or near "$" at character 56

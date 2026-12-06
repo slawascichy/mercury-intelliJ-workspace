@@ -1,0 +1,6 @@
+crsservice|4
+offer|2
+fsmgpsposition|2
+fsmserviceorderactivity|1
+fsmcustomer|1
+fsmagreement|1
