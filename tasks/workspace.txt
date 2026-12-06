@@ -83,14 +83,14 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.1.4.51"
+export TAG_VERSION="3.1.4.54"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-257c
+export BRANCH_VERSION=hgdb-267
 git push origin ${BRANCH_VERSION}
 ```
 
@@ -200,8 +200,8 @@ hgdb:
    D257-Test-porównawczy-dla-indeksu-Lucene-9
    D260-Bezpieczeństwo-kontrola-usług-SOAP-i-remoting
    D263-Blokada-TypeCaseLogic.update
->267-Optymalizacja-zwrotki-metody-saveList
-268-[GUI]-Panel-Query-executor
+   D267-Optymalizacja-zwrotki-metody-saveList
+>268-[GUI]-Panel-Query-executor
 269-Implementacja-CCRTO-dla-usług-CaseBusinessExtRest
 
 hgdb-utils:

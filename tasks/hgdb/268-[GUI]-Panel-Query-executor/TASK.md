@@ -67,11 +67,46 @@ typy output: XML, JSON, Excel JSON
 9. **Dodatkowe typy wyjścia `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON` (5.12.2026):** odpowiedź ma być zgodna ze standardem CCRTO z `D:\workspace\git\ccrto-openapi` (Context and Case Request Transportable Objects Open API, wzorowany na TMF). Razem z poprzednimi `outputType` ma więc siedem wartości: `JSON`, `XML`, `EXCEL_JSON`, `CASE_NARRATIVE`, `LIST_PARAMETERS`, `CCRTO_OPENAPI_XML`, `CCRTO_OPENAPI_JSON`.
    - **Rozpoznanie (tylko odczyt):** `ccrto-openapi` 2.0 (w `mercury` zależność `ccrto-openapi.version` 2.0.0.1 w `pom.xml`, używana dziś w `mercury-ws-app` i `mercury-core-server`, m.in. `CcrtoContextUtils`). Klasy rdzenia w `org.ccrto.openapi.core`: `Context`, `CcrtoPropertyCase` (sprawa), `CaseHeader`, `CcrtoPropertyList`, `CcrtoPropertyMap`, `CcrtoPropertyNameValuePair` i pozostałe typy własności; JSON przez `org.ccrto.openapi.core.json.JsonObjectMapper`, XML przez JAXB (przestrzenie `http://scisoftware.pl/CCRTO/1.0/Messaging` i `.../Core`, wzorce w `case_sample.v1/v2.xml`, `context_sample.v1.json/xml`). Koperta żądania `SaveRequest` (`context`, `data` jako lista `CcrtoPropertyCase`, `options`).
    - **Zależność od zadania 269** (`CaseBusinessCcrtoRest` i `CaseBusinessCcrtoSoap`, opis standardu w docusaurus-hgdb): konwersja wyniku (`MrcObject`/`MrcPagedResult`) na `CcrtoPropertyCase` w `mercury` jeszcze nie istnieje (poza raportami POI). Panel i `searchByQuery` mają ją **wykorzystać z 269, a nie budować drugi raz**, więc te dwa typy wyjścia wdrażamy po tej konwersji (albo razem z nią).
-   - **Do potwierdzenia przez autora:** czy dla obu typów CCRTO `resultTypeName` działa jak dla `JSON` (konwersja do wskazanego typu przed zbudowaniem odpowiedzi), czy select jest wyłączony jak dla `CASE_NARRATIVE`; oraz czy odpowiedź ma być stronicowanym zbiorem `CcrtoPropertyCase` w kopercie z `case_sample.v2.xml` (`ns0:...` z `data`), czy tylko listą spraw.
+   - **Rozstrzygnięte 2026-12-06:** `resultTypeName` działa dla obu typów CCRTO jak dla `JSON` (konwersja do wskazanego typu, bez związku ze standardem); kształt odpowiedzi rozstrzygnięty: stronicowany zbiór `CcrtoPropertyCase`.
 
 ## Do zrobienia przy implementacji (z rozstrzygnięć)
+
+- **Zasada ogólna (autor, 2026-12-06): dla każdego `outputType` wynikiem jest stronicowany wynik** (strona z `page`, informacja o stronie, `resultSize`, jak dziś w `searchByQuery`, `searchNarrativeByQuery`, metrykach i `buildMrcPagedResultXML`). Dotyczy też `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON` (stronicowany zbiór `CcrtoPropertyCase`), więc panel zawsze pokazuje numer strony i rozmiar strony (do 100), a nowe typy wyjścia nie mogą zwracać nieograniczonej listy.
 
 - `SearchByQueryWithResultTypeRequest`: pole `outputType` (domyślnie `JSON`; wartości `JSON`, `XML`, `EXCEL_JSON`, `CASE_NARRATIVE`, `LIST_PARAMETERS`, `CCRTO_OPENAPI_XML`, `CCRTO_OPENAPI_JSON`) oraz pole z listą parametrów dla `LIST_PARAMETERS` (np. `parameterNames`, rozdzielone przecinkiem, bez walidacji), wartość spoza listy daje czytelny błąd; `CaseSearchExtRest.searchByQuery` rozgałęzia wynik: `JSON` jak dziś, `CASE_NARRATIVE` jak `searchNarrativeByQuery`, `XML` przez `buildMrcPagedResultXML` (jak `searchByQueryXML`), `EXCEL_JSON` jak metryki. Dla `CASE_NARRATIVE` `resultTypeName` nie ma znaczenia (format jest stały, `searchNarrativeByQuery` go nie ma): API ignoruje to pole, a panel wyłącza select `resultTypeName` po wybraniu tego typu wyjścia. Dla `XML` `resultTypeName` działa jak w JSON, bo parser dostaje ten sam `MrcPagedResult`; sprawdzić w teście, że XML jest poprawny dla wyniku skonwertowanego do innego typu.
 - `ICaseSearchExtRest` i przykłady żądań (`CaseSearchExtRestRequests`), klucze OpenAPI w `openapi-docs_*.properties` (pl i en ręcznie; es/fr/ko i przegląd de przez `localization-project`).
 - Panel `/admin/query-executor` jak „Zapytania Lucene” (JSP, `QueryExecutorPanelController`, `web.xml`, link w `index.jsp`, klucze `admin.queryexec.*`), formularz z wszystkimi opcjami z zadania i selectem `resultTypeName` z kodami typów (wyłączonym dla `CASE_NARRATIVE`).
 - Testy: kontroler panelu (uprawnienia: odmowa bez `mrc-sysadmin`), każdy `outputType`, `maxResults` i rozmiar strony w granicach panelu (do 100).
+
+## Przykładowe zapytania do ćwiczenia panelu (6.12.2026, klaster `mercury-cluster`, 3.0.4.74, indeks 21 992 599 dokumentów)
+
+Wszystkie wykonane tylko do odczytu przez `CaseSearchExtRest/searchByQuery` (węzeł 1, `maxResults` 1–2, strona 1; token `mrc-sysadmin`). Czasy to `queryStats.allExecTime` (po rozgrzaniu mogą być niższe). Dane są zanonimizowane (wartości pól losowe, część pól `null`).
+
+**Uwaga: kody typów rozróżniają wielkość liter** (indeks z bazy). `FSMServiceOrder` (224 803 spraw) i `FsmServiceOrder` (0) to różne zapytania; poprawny jest zapis taki jak w `mrcCaseHeader.typeCode`.
+
+| # | Zapytanie (`query`) | Trafienia | Sprawy zależne (`subCollExecCount`) | Czas | Po co |
+|---|---|---|---|---|---|
+| 1 | `mrc_createDate:[0 TO 9999999999999]` | 21 992 599 | 0 | ok. 180 ms | wszystkie sprawy (punkt odniesienia, jak `verify`) |
+| 2 | `mrc_typeCodeValue:FsmAgreement` | 550 980 | 0 | 9 ms | prosty filtr po typie |
+| 3 | `mrc_typeCodeValue:FSMServiceOrder AND mrc_status:A` | 38 981 | 0 | 5 ms | typ + status |
+| 4 | `mrc_typeCodeValue:(FsmAgreement OR FsmService)` | 3 722 218 | 0 | 68 ms | alternatywa typów |
+| 5 | `mrc_typeCodeValue:FsmAgreement AND mrc_createDate:[1771628400000 TO 1771714800000]` | 3 077 | 0 | 10 ms | zakres dat (20–21.02.2026) |
+| 6 | `mrc_typeCodeValue:FsmGpsPosition AND positionTime:[1771628400000 TO 1771714800000]` | 8 848 | 0 | 6 ms | zakres po polu daty typu |
+| 7 | `mrc_typeCodeValue:FsmAgreement AND agreementId:797777` | 2 | 0 | 12 ms | wyszukanie po kluczu biznesowym (dwie wersje sprawy) |
+| 8 | `mrc_typeCodeValue:FsmAgreement AND serviceList.serviceId:1807821` | 4 | 1 | 12 ms | **warunek na sprawie zależnej** (lista `serviceList`) |
+| 9 | `mrc_typeCodeValue:FsmAgreement AND serviceList.serviceId:[1800000 TO 1810000]` | 16 007 | 1 | 12 ms | zakres na sprawie zależnej |
+| 10 | `mrc_typeCodeValue:FsmAgreement AND serviceList.serviceId:[1800000 TO 1810000] AND mrc_createDate:[1771628400000 TO 1771714800000]` | 3 077 | 14 | 11 ms | korzeń + dziecko razem (dobry do planu wykonania) |
+
+- Plan wykonania zapytania 8 (`explainPlanSearchByQuery`): `CHILD_FIRST`, powód `PROBE`, `rootHits` 550 980, `childHits` 3, `childFirstRatio` 2.0, zagnieżdżona pętla (`NESTED_LOOP`) po `serviceList`; dobry przykład do panelu planu.
+- Tabelaryczne: `groupByQuery` z `query=mrc_typeCodeValue:FsmAgreement`, `groupByClause=mrc_status` zwraca 1 wiersz (zapytanie pasuje do 550 980 spraw). `fieldMetricQuery` (pole `mrc_typeCodeValue`, `loadTop=true`, `filterClause` `fsm*` i `Fsm*`) zwróciło `NO_DATA_FOUND`, a `dateMetricQuery` (moje parametry: `groupByClause=month`) `NullPointerException`; nie badałem, czy to błąd, czy zła konstrukcja żądania (do sprawdzenia przy implementacji panelu, bo Excel JSON bazuje na metrykach).
+- Zapytanie `*:*` nie działa (obserwacja 48), a pole `sla` w `FakeCaseMapper` ma znaną niezgodność typów (zadanie 257), więc go unikaj.
+- Szybkie powtórzenie: skrypt `~/lu2hgdb-run/` na masterze lub `curl` z tokenem (`rest_call` w `pipeline.sh`); przykładowe ciało: `{"context":{"userName":"admin","maxResults":10},"query":"...","page":{"size":10,"number":1}}`.
+
+## Stan otwartych pytań (6.12.2026)
+
+- **CCRTO (punkt 9), odpowiedź autora 2026-12-06:**
+  - **`resultTypeName` jest aktywny** także dla `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON`: użytkownik wybiera typ, do którego mają być skonwertowane sprawy, zanim powstanie odpowiedź. Konwersja do typu nie ma nic wspólnego ze standardem CCRTO, więc select `resultTypeName` w panelu jest wyłączony tylko dla `CASE_NARRATIVE` i `LIST_PARAMETERS`.
+  - **Kształt odpowiedzi (rozstrzygnięte 2026-12-06):** stronicowany zbiór `CcrtoPropertyCase` (z informacją o stronie, jak w pozostałych wynikach stronicowanych). Dokładny kształt koperty (nazwy pól strony, przestrzenie nazw XML) ustalić przy implementacji na podstawie `case_sample.v2.xml` i zadania 269.
+  - Zależność od zadania 269 (konwersja `MrcObject` → `CcrtoPropertyCase`) bez zmian.
+- **Gałąź:** `hgdb-268` do założenia po zamknięciu `hgdb-267` (PR i merge po stronie autora) i z aktualnego `master`; `hgdb-257c` w `mercury` do ustalenia, czy jest zamknięta.
+- Pierwszy krok kodu (propozycja): `outputType` w `SearchByQueryWithResultTypeRequest` i rozgałęzienie w `CaseSearchExtRest.searchByQuery`, potem panel.
