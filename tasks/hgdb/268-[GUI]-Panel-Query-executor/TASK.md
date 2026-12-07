@@ -207,3 +207,24 @@ Mechanizm w 268, bez osobnego zadania. **`additionalDateRange` jest opcją**: gd
 - **Do zrobienia:** `groupByQuery`, `searchByQuery`, plany (`explainPlan*`) razem z częścią zdalną (wymagają kolejnych metod `...Part` w RMI i scalania `QueryResultSupport`), panel (pokazanie części i czasów), tłumaczenia opisów, testy poprawności i pomiary. Ograniczenie: węzeł, do którego trafiło całe zapytanie przez przekierowanie klastra, może sam rozesłać części; pętla nie powstaje, bo części idą metodą `...Part`.
 
 **Test poprawności (do zrobienia):** wynik dla N = 2, 4, 10 części identyczny z N = 1 (jak w 119), osobno lokalnie i na klastrze trójwęzłowym; granice przedziałów (rekord dokładnie na granicy trafia do jednej części).
+
+## Stan po implementacji pozostałych usług i testach (2026-12-07, popołudnie)
+
+**Zrobione (hgdb-268, `mercury`, niezacommitowane):**
+
+- `searchByQuery`, `groupByQuery`, `explainPlan*` korzystają z tego samego podziału co `dateMetricQuery`. Każda część wykonuje `QueryExplainPlan.executeRows`, potem scalane są `TopDocs` i wiersze (`ParallelPlanExecutor.merge`), a grupowanie, sortowanie i stronicowanie robi jednorazowo `finishExecute`. Dzięki temu `avg`/`min`/`max` są poprawne (nie sumujemy gotowych grup). `QueryExplainPlan.execute` rozdzielono na `executeRows` + `finishExecute`.
+- Części zdalne dla wszystkich usług: `ICaseSearcherRMI.queryRowsPart` (wynik jako zserializowany `PlanRowsPart`), `ClusterRemoteQueryPartExecutor` (liczniki `getPartsSent`/`getPartsFailed`); numery dokumentów części zdalnych przesuwane o `1<<27 * (i+1)`.
+- REST `explainPlan`: pole `parallelParts`.
+
+**Błędy znalezione przy testach klastrowych i naprawione:**
+
+1. **Klucz pamięci podręcznej zapytania cząstkowego** (`QueryExplainPlan.executeQuery`) nie zawierał pól odczytywanych z dokumentów. Wyszukiwanie (id w pierwszej komórce) i grupowanie z tym samym warunkiem, sortowaniem i `maxResults` dostawały ten sam wynik z cache, więc `groupByQuery` po `searchByQuery` kończył się `NumberFormatException` (id sprawy parsowane jako liczba). To **nie** był problem zmiany `Long`→`String` w identyfikatorach. Błąd dotyczył także dotychczasowego kodu (produkcji). Poprawka: `DataCollectorManager.getArguments()` wchodzi do klucza.
+2. **`groupByQuery` z samym `count(1)`** (bez pól) kończył się `NullPointerException` w `QueryResultExcelRow.initPoiHeaderData` (brak nagłówka wyniku). Poprawka: przy pustych argumentach grupowania plan czyta pole id sprawy (`QueryExplainPlan.prepare`).
+
+**Testy:**
+
+- `ParallelDateRangeTest` (podział zakresu), `ParallelDateMetricPerfTest`, `ParallelPlanPerfTest` (1 vs 10 wątków, części zdalne zaślepką, awaria węzła): wyniki identyczne. Pomiar na 22 mln spraw: `dateMetric` 3,7×, `searchByQuery` 2,2×, `groupBy` niewielki zysk.
+- `ParallelQueryClusterTest` (`mercury-srv-slave`, profil `scichy-test`, węzeł 2 = test, węzeł 1 = Tomcat): wiersze i grupy lokalnie równolegle oraz z 4 z 10 części na węźle 1 równe wynikowi sekwencyjnemu, 0 nieudanych części, `count(1)` bez pól. Przechodzi. Klucz `test.skip.package.ParallelQueryClusterTest` w profilu `scichy` powinien być `true`.
+- Istniejące `LuceneQuery*Test`, `SingleLuceneQuery*Test`: bez błędów (8 pominiętych przez klucze `test.skip`).
+
+**Do zrobienia:** panel „Tester zapytań” (pokazanie części i czasów), tłumaczenia opisów OpenAPI dla `parallelParts` i nowych właściwości, sprawdzenie ścieżki zdalnej dla rodzaju CASE w klastrze (przetestowane ROWS i GROUP BY), pomiar na klastrze trójwęzłowym.
