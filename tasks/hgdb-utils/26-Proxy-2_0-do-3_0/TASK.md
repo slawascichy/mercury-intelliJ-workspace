@@ -58,9 +58,46 @@ Nowy serwer daje zmierzone zyski (plan zapytań 7,6×, import 22 mln spraw, eksp
 - Sprawa utworzona poza proxy (GUI, REST, import) nie ma wpisu, dopóki nie wyjdzie przez proxy; klientowi nie szkodzi, bo jej nie zna.
 - Koszt utrzymania drugiego produktu i moment jego wyłączenia (kto jest właścicielem, jak długo działa).
 
+## Porównanie skryptów `db/` (2026-12-07, `mercury-v3.0.1.20210709` vs `mercury`)
+
+Różnice (`diff -rq`): w `master` doszły tylko **skrypty PostgreSQL 01–07** i katalog `db/common`. Poza tym katalogi są takie same (poza arkuszem `.ods` w Oracle). Skrypty w `master`:
+
+| Skrypt | Co robi | Wpływ na migrację klienta |
+|---|---|---|
+| `01_createCaseTable_partitioned.sql` | `DROP` i nowa tabela `igo_da_cases` z `id varchar(255)`, **partycjonowana `BY RANGE(id)`**, partycja `case_default` | zmiana typu i struktury tabeli spraw |
+| `02_createFunction_typecode_trigger.sql` | trigger tworzy partycję typu: zakres `<kodTypu>.0` … `<kodTypu>.Z` | partycja zależy od **prefiksu typu w id** |
+| `03`–`05` | partycje dziennikowe tabel archiwalnych BPM i bufora indeksu | nowe dla baz PostgreSQL |
+| `06_igo_da_logger_case_id_varchar.sql` | `ALTER … create_case_id TYPE varchar(255) USING create_case_id::varchar` (tabela `igo_da_logger`): „dotychczasowe wartości (liczby) zostają jako tekst” | dowodzi, że **dla loggera** id stare zostają bez prefiksu |
+| `07_igo_luc_save_buffer_bulk.sql` | bufor hurtowy sekretarza indeksu (zadanie 114) | nowa tabela |
+
+Skrypt zmieniający istniejącą tabelę spraw ze starego schematu **nie istnieje**: `01_…` jest `DROP` + `CREATE`, a w gałęzi 2021 w `db/postgresql` są tylko skrypty indeksów. Dla nowych baz tabelę tworzy Hibernate (`hibernate.hbm2ddl.auto`), w PostgreSQL jest ustawione `none`.
+
+**Wnioski i pytania (przypuszczenia oznaczone):**
+
+1. **Migracja danych tabeli spraw jest do zaprojektowania** (skryptu nie ma). Dwie drogi, obie z konsekwencjami dla proxy:
+   - **Id bez prefiksu** (`12345`): trafią do partycji `case_default` (przypuszczenie: zakres `<typ>.0…<typ>.Z` ich nie obejmuje), więc tracą korzyść z partycjonowania po typie; tablica proxy dla starych spraw zbędna (`String.valueOf`).
+   - **Id z doklejonym prefiksem typu** (`<typ>.12345`, kod typu jest w wierszu): sprawy trafiają do właściwych partycji, ale **zmieniają id**, więc tablica proxy musi być wsadowo załadowana dla wszystkich istniejących spraw (dla INEA rząd milionów; wyznaczalna deterministycznie z tabeli spraw) i zmieniają się klucze obce oraz indeks Lucene (przebudowa i tak jest konieczna).
+   **Wybrano drugą drogę** (decyzja autora 2026-12-07, patrz niżej).
+2. **Silnik bazy klientów: PostgreSQL** (potwierdził autor 2026-12-07, dotyczy INEA i Fiberhost). Skrypty 01–07 są więc właściwe dla migracji; wariant Oracle/MySQL odpada z zakresu.
+3. **Sekwencja:** skrypty nie dotykają sekwencji spraw (`CaseSeq`). Warunek „start powyżej największego `Long`” trzeba zapewnić osobno.
+4. **Nie porównywałem** treści skryptów 2021 z tabelami tworzonymi przez Hibernate (różnice kolumn encji `Case` w `mercury-core-server` 2021 vs `mercury-lib` `master`). To kolejny krok analizy.
+
+## Decyzja o migracji id istniejących spraw (autor, 2026-12-07)
+
+**Migracja dokleja do istniejących id prefiks typu:** `12345` → `<kodTypu>.12345` (kod typu jest w wierszu sprawy). Numer z sekwencji zostaje ten sam, więc stary `Long` klienta jest częścią nowego id.
+
+Konsekwencje (przypuszczenia, do sprawdzenia w analizie):
+
+- **Tablica proxy `Long → String` jest ładowana wsadowo dla wszystkich istniejących spraw** (z tabeli spraw: numer i `<typ>.<numer>`), a potem uzupełniana dla nowych. Dla INEA to rząd milionów wierszy, więc ładowanie jest jednorazowym zadaniem migracji, nie logiką proxy.
+- **Przy `Long` → `String` wystarczy zawsze trafienie w tablicy.** Brak wpisu oznacza błąd (`sprawa nie istnieje`), a nie zgadywanie id bez prefiksu.
+- **Skrypt migracji danych trzeba napisać** (skryptu dla tabeli spraw w repozytoriach nie ma): przepisanie `id` w tabeli spraw i **we wszystkich kluczach obcych** (powiązania spraw, podsprawy, historia, dziennik `igo_da_logger`, bufory indeksu, wersje: `root_version_id`, `piervous_version_id`), z zachowaniem spójności; partycje typów (`02_…`) muszą istnieć przed wstawieniem. Wersje dużych tabel (22 mln wierszy w danych testowych) wymagają pomiaru czasu i okna serwisowego.
+- **Indeks Lucene i tak jest budowany od nowa z bazy**, więc nowe id trafi do niego bez dodatkowej pracy.
+- **Zewnętrzne systemy klienta nie widzą zmiany:** dostają ten sam `Long` przez proxy.
+- **Kod typu dla starych spraw** wyznacza się przez `case_type_id` → typ → kod typu (potwierdził autor 2026-12-07), więc nie trzeba sprawdzać, czy tabela 2021 ma kolumnę `type_code`.
+
 ## Etapy
 
-1. **Analiza (bez kodu):** lista operacji faktycznie wołanych przez klientów (logi szyny/serwera 2021, osobno SOAP i RMI); format id w `MrcObject`/`MrcList`/XML; porównanie skryptów `db/` (start sekwencji, rzutowanie id, zmiany schematu); porównanie realizacji WSDL w serwerze 2021.
+1. **Analiza (bez kodu):** lista operacji faktycznie wołanych przez klientów (logi szyny/serwera 2021, osobno SOAP i RMI); format id w `MrcObject`/`MrcList`/XML; porównanie skryptów `db/` (**wstępnie zrobione 2026-12-07**, patrz sekcja wyżej; zostaje porównanie encji `Case` 2021 vs `master` i wybór sposobu migracji id); porównanie realizacji WSDL w serwerze 2021.
 2. **Prototyp:** szkielet z WSDL, tablica, 8 operacji z id w parametrach, przepisywanie odpowiedzi dla `find`/`findByIdList`.
 3. **Pilotaż** na zanonimizowanych danych INEA: indeks 2.0 zbudowany z bazy, proxy, klient z WSDL, reprezentatywne wywołania; pomiar opóźnienia i rozmiaru tablicy.
 4. **Pełny zakres `ICaseBusinessAction`** i test zgodności klientem z WSDL.

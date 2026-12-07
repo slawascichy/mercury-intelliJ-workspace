@@ -152,3 +152,30 @@ Kolejność wyniku ma być taka jak lista identyfikatorów w kryterium (lista by
 - **Tłumaczenia:** de, es, fr, ko dla `admin.querytester.*` i opisów `outputType` i `parameterNames` w `openapi-docs_*` wykonał translator (`localization-project`, Gemini, walidacja bez błędów; jedno ostrzeżenie dla fr: wartość identyczna ze źródłem). Zmiany w plikach tylko dopisują klucze.
 - **Testy:** autor sprawdził panel ręcznie; testów jednostkowych kontrolera i `CasePathResolver` nie dodano (decyzja autora).
 - **Do zrobienia po zadaniu:** `CCRTO_OPENAPI_*` (zadanie 269); weryfikacja obserwacji 246 i 247 po wydaniu na klastrze; pomiar kosztu `EXCEL_JSON` z pełnym zestawem pól typu (wywołanie `getCaseParamsByParamNames` na sprawę).
+
+## CCRTO w 268: rozpoznanie przed wdrożeniem (2026-12-07)
+
+Decyzja autora: wyjścia `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON` mają wejść do wydania 3.0.5.1, jako wstęp do standardu przed zadaniem 269 (które zostaje „not now”). Konwersja powstaje **raz, w 268**, a 269 użyje jej w `CaseBusinessCcrtoRest/Soap` (zasada reuse).
+
+**Stan, zweryfikowany w kodzie (tylko odczyt):**
+
+- `ccrto-openapi` (`D:\workspace\git\ccrto-openapi`): `CcrtoPropertyCase` ma `caseHeader` (`CaseHeader`) i dynamiczne parametry (`add(CcrtoProperty)`, nazwa parametru wymagana, JAXB przez `@XmlAnyElement(lax)`). Typy własności: `String`, `Number`, `Integer`, `Currency`, `Date`, `Boolean`, `Lob`, `URL`, `List`, `Map`, `NameValuePair`, `Entry`, `Any`, a także zagnieżdżony `Case`. JSON przez `JsonObjectMapper`, XML przez JAXB (wzorzec `case_sample.v2.xml`). Test `CcrtoPropertCaseTest` pokazuje budowę sprawy ręcznie.
+- **Brak konwersji Mercury → CCRTO.** W `mercury` i `mercury-lib` nie ma kodu budującego `CcrtoPropertyCase` z `MrcObject`. `org.mercury.ccrto.CcrtoContextUtils` tworzy tylko `Context` dla serwera POI.
+- **Brak koperty strony wyniku w `ccrto-openapi`.** W `messaging` jest tylko `SaveRequest` (`context`, `data`, `options`). Stronicowany zbiór `CcrtoPropertyCase` wymaga nowej koperty (propozycja: `QueryResponse` z `context`, `data`, informacją o stronie i `resultSize`), po stronie `ccrto-openapi` albo `mercury`.
+- **Niezgodność typu id:** `ccrto-openapi` `CaseHeader.previousVersionId` to `Long`, a w Mercury (po zadaniu 169) `String` (`MrcCaseHeader.previousVersionId`, `rootVersionId`). Wymaga poprawki w `ccrto-openapi` (zmiana na `String`, nowa wersja biblioteki i podbicie `ccrto-openapi.version` w `mercury`). `CaseHeader.id` jest już `String`.
+- **Źródło danych w Mercury:** `MrcObject` z `MrcCaseHeader` (id, typ, grupa, magazyn, daty, użytkownicy, status, ceny, wersje, `subCaseReferenceId`, `dirty`) oraz własności `MrcSimpleProperty`, `MrcList`, `MrcLobProperty`, zagnieżdżony `MrcObject` (podsprawy).
+
+**Zakres do zrobienia:**
+
+1. Konwerter `MrcObject` → `CcrtoPropertyCase` (nagłówek: mapowanie pól `MrcCaseHeader` → `CaseHeader`, w tym `CaseType`, `CaseGroup`, `CaseStore`, `ContextUser`, `ContextUserRole`, status; parametry: wg typu atrybutu na `CcrtoProperty*`; listy, LOB i podsprawy), w `org.mercury.ccrto` (nowe klasy w `org.mercury`).
+2. Koperta strony (`data` + informacja o stronie + `resultSize`) i serializacja do JSON i XML.
+3. Poprawka `ccrto-openapi` (`previousVersionId` na `String`, ewentualnie koperta) i podbicie wersji.
+4. Obsługa `outputType` w `CaseSearchExtRest.searchByQuery` (z `resultTypeName` aktywnym) i w panelu (zakładka wyniku, podpowiedź, tłumaczenia, opis OpenAPI).
+
+**Szacunek (nie pomiar):** 2–3 dni roboczych, z czego największe ryzyko to mapowanie typów atrybutów na `CcrtoProperty*` oraz serializacja JAXB z dynamicznymi nazwami parametrów (wzorzec w testach `ccrto-openapi` istnieje). Wymaga zmiany w drugim repozytorium (`ccrto-openapi`) i jego wydania przed wydaniem Mercury.
+
+## Decyzja: CCRTO przeniesione do 269 (2026-12-07)
+
+Po rozpoznaniu (sekcja wyżej) autor zdecydował: **zakres CCRTO nie wchodzi do 268 ani do 3.0.5.1**; przechodzi do zadania 269 (konwerter `MrcObject` → `CcrtoPropertyCase`, koperta strony, poprawka `ccrto-openapi` `previousVersionId` na `String`, obsługa `outputType` w `searchByQuery` i w panelu).
+
+Zmiana w kodzie 268: z listy `outputType` w panelu (`query-tester.jsp`, tablica `OUTPUT_TYPES`) usunięto `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON`. Klucze `admin.querytester.outputTypes.CCRTO_*` w `WebAppMsg_*` i wartości enumu `OutputType` zostają (nieużywane w GUI), do wykorzystania w 269. Obsługa w usłudze `searchByQuery` nie istnieje (`outputType` CCRTO jest „jeszcze niewspierany”, jak w opisie OpenAPI).

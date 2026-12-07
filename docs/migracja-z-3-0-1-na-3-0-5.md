@@ -88,6 +88,8 @@ Wnioski:
 - **Nie każdy `Long` to id sprawy.** Id grupy (`findByGroupCaseIds`) i id procesu BPM (`findLastByBpmId`) zostają `Long`; proxy musi je znać po nazwie operacji, nie po typie.
 - Nie sprawdzałem, w którym polu `MrcObject`/`MrcList` siedzi id sprawy ani jak wygląda `saveXML` (w `master` parametr to `Object`). To pierwszy punkt do zbadania przy projektowaniu przepisywania odpowiedzi.
 
+**Decyzja autora (2026-12-07): migracja dokleja do istniejących id prefiks typu** (`12345` → `<kodTypu>.12345`; skrypt migracji danych do napisania). Wtedy tablica proxy `Long → String` jest ładowana wsadowo dla wszystkich istniejących spraw, a brak wpisu oznacza błąd, nie zgadywanie id bez prefiksu. Szczegóły i ryzyka: `tasks/hgdb-utils/26-Proxy-2_0-do-3_0/TASK.md`.
+
 ## Kanały integracji klientów (odpowiedź autora, 2026-12-07)
 
 INEA i Fiberhost wołają **SOAP z klientem generowanym z WSDL** oraz **RMI**. Dlatego zamrożono `mercury-client` i szuka się nowej integracji z IBM BAW (zadanie 215).
