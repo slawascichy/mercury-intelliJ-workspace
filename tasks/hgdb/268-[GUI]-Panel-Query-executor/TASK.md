@@ -179,3 +179,31 @@ Decyzja autora: wyjścia `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON` mają wejś�
 Po rozpoznaniu (sekcja wyżej) autor zdecydował: **zakres CCRTO nie wchodzi do 268 ani do 3.0.5.1**; przechodzi do zadania 269 (konwerter `MrcObject` → `CcrtoPropertyCase`, koperta strony, poprawka `ccrto-openapi` `previousVersionId` na `String`, obsługa `outputType` w `searchByQuery` i w panelu).
 
 Zmiana w kodzie 268: z listy `outputType` w panelu (`query-tester.jsp`, tablica `OUTPUT_TYPES`) usunięto `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON`. Klucze `admin.querytester.outputTypes.CCRTO_*` w `WebAppMsg_*` i wartości enumu `OutputType` zostają (nieużywane w GUI), do wykorzystania w 269. Obsługa w usłudze `searchByQuery` nie istnieje (`outputType` CCRTO jest „jeszcze niewspierany”, jak w opisie OpenAPI).
+
+## Równoległe wykonanie zapytań po przedziałach dat (decyzje autora 2026-12-07)
+
+Mechanizm w 268, bez osobnego zadania. **`additionalDateRange` jest opcją**: gdy zakres jest jawny (`pole:[od TO do]`), serwer dzieli go na rozłączne przedziały i wykonuje części równolegle; zakres otwarty (`*`) lub brak zakresu oznacza wykonanie sekwencyjne jak dotychczas. Nie ma osobnego parametru w żądaniu.
+
+**Konfiguracja w `mercury.properties`:**
+
+- `mercury.query.parallel.threads` (domyślnie **10**, 1 wyłącza mechanizm): liczba wątków i maksymalna liczba części.
+- `mercury.query.parallel.remote.percent` (zakres **0–60**, domyślnie **0**): jaki procent części równoległych ma być wysłany na inne węzły klastra; reszta jest wykonywana lokalnie. Nowe, do zrobienia.
+
+**Zakres usług:** wszystkie, które przyjmują `additionalDateRange`: `searchByQuery`, `groupByQuery`, `dateMetricQuery`, `explainPlanSearchByQuery`, `explainPlanGroupByQuery`. `fieldMetricQuery` nie ma dat, więc nie wchodzi.
+
+**Scalanie:** `dateMetricQuery`: suma histogramów (zrobione). `groupByQuery`: sumowanie grup o tym samym kluczu. `searchByQuery`: `totalHits` jako suma, flaga obcięcia jako OR, listy scalane wg sortowania (`TopDocs.merge`), każda część zwraca do `offset + pageSize` wyników. Plany: plany części i czas łączny.
+
+**Rozpoznanie klastra (tylko odczyt):**
+
+- Przekazywanie zapytań do innego węzła już istnieje: `mercury-srv-slave`, `CaseSearchBusiness` (metody typu `dateMetricQuery`) sprawdza `ClusterUtils.checkLocalExcecution(context, ClusterMethodType.LUCENE_SERACH, RMI)` i woła `clientCaseSearcherRMI.<operacja>(…, additionalDateRange, …)` na wybranym węźle; przy `RemoteAccessException` wraca do wykonania lokalnego (`isPossibleLocalExecution`). Wybór węzła i kontrola wersji węzłów są w `NodeStatusMonitor`.
+- **Do zaprojektowania:** (1) **ochrona przed rekurencją**: węzeł, który dostaje część, wykonuje ją lokalnie i nie dzieli dalej (znacznik w kontekście wywołania); (2) **wybór węzłów** dla części zdalnych (partnerzy z zgodną wersją, rozkład równomierny); (3) **liczba części zdalnych** = zaokrąglenie `części × procent / 100`, lokalnie co najmniej 40%; (4) **awaria węzła**: część wraca do wykonania lokalnego; (5) **orkiestracja na poziomie biznesowym** (wspólna dla trybu jednowęzłowego i klastra), nie w `DateMetricQuery`; `DateMetricQuery.prepareAndExecute` zostaje wykonawcą części lokalnych.
+- Przy trybie jednowęzłowym (`single.node`) procent jest ignorowany (brak innych węzłów). Wariant kodu klastra sprawdzić śladem w logu przed wnioskiem (zasada z pamięci).
+
+**Stan kodu (hgdb-268, `mercury`, kompilacja offline `mvn -o compile` modułów, bez testów i bez instalacji):**
+
+- **Zrobione dla `dateMetricQuery`** (lokalnie i na klastrze): `ParallelDateRange` (podział zakresu, pula wątków, `mercury.query.parallel.threads`, `mercury.query.parallel.remote.percent` obcięty do 0–60), `DateMetricQuery.prepareAndExecute` (części lokalne w puli, części zdalne przez `RemoteParts`, suma histogramów, **awaria węzła: część wraca do wykonania lokalnego**), `CaseSearcher.doDateMetricQuery` i `dateMetricQueryPart`, rozdział części proporcjonalnie do `cpuIdle` węzłów metodą największej reszty (`CaseSearcher.assignNodes`, od najmniej obciążonego), `NodeStatusMonitor.getOnlineLucenePartnerNodes` (online, zgodna wersja, własny indeks, rola odczytu, bez własnego węzła), `QueryStatsCollector.collect` jako `synchronized`.
+- **Zmiana API RMI (`hgdb-rmi-server-api`):** nowa metoda `ICaseSearcherRMI.dateMetricQueryPart` i klasa `DateMetricPartResult` (surowe histogramy). Implementacje: `CaseSearcherRMI` (`mercury-ws-server`), `ClientCaseSearcherRMI` (`mercury-srv-slave`), `ClusterRemoteQueryPartExecutor` (`mercury-srv-slave`, żądanie `directRequest`, więc węzeł docelowy nie przekazuje części dalej). `Context.additionalProperties` jest `transient`, więc ochroną przed odbiciem jest `directRequest` i wywołanie metody `...Part` bez decyzji klastra.
+- **Właściwości w `integrations/mercury.properties`:** `mercury.query.parallel.threads=10`, `mercury.query.parallel.remote.percent=0`.
+- **Do zrobienia:** `groupByQuery`, `searchByQuery`, plany (`explainPlan*`) razem z częścią zdalną (wymagają kolejnych metod `...Part` w RMI i scalania `QueryResultSupport`), panel (pokazanie części i czasów), tłumaczenia opisów, testy poprawności i pomiary. Ograniczenie: węzeł, do którego trafiło całe zapytanie przez przekierowanie klastra, może sam rozesłać części; pętla nie powstaje, bo części idą metodą `...Part`.
+
+**Test poprawności (do zrobienia):** wynik dla N = 2, 4, 10 części identyczny z N = 1 (jak w 119), osobno lokalnie i na klastrze trójwęzłowym; granice przedziałów (rekord dokładnie na granicy trafia do jednej części).
