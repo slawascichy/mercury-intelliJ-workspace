@@ -184,6 +184,9 @@ Używaj ich do pomiarów (zadanie 119), obok indeksu wygenerowanego testem `Luce
   [mercury-docker](docs/moduly/mercury-docker.md) ·
   [docusaurus-hgdb](docs/moduly/docusaurus-hgdb.md)
 - [Wydanie 3.0.4.2 – zmiana formatu XML i kontrola wersji węzłów](docs/wydanie-3.0.4.2.md)
+- [Co zmieniło się w Mercury DB od 2022: lista dla klientów upgrade (szkic, 2026-12-07)](docs/zmiany-od-2022-dla-klientow.md)
+- [Mapa demo wydania 3.0.5.1: sceny, stan, braki, decyzje (szkic, 2026-12-07)](docs/mapa-demo-3-0-5-1.md)
+- [Upgrade klientów z `v3.0.1.20210709` na 3.0.5.x: porównanie API 2.0 i propozycja proxy (szkic, 2026-12-07)](docs/migracja-z-3-0-1-na-3-0-5.md)
 - [Obserwacje z analizy i kandydaci do udoskonaleń](docs/obserwacje.md)
 - [Obserwacje poprawione i odrzucone, stan na 2026-12-01](docs/obserwacje_poprawione_stan_na_2026-12-01.md) (archiwum wierszy ✅ i ❌)
 - [Obserwacje poprawione i odrzucone, stan na 2026-12-06](docs/obserwacje_poprawione_stan_na_2026-12-06.md) (archiwum wierszy ✅ i ❌: 6, 65, 157, 162, 230, 233, 243, 244)
