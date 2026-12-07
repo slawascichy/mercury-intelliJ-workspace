@@ -13,20 +13,41 @@ Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 + PR + merge i usunięcie gałęzi
 
 ###
-# Import
+# Context
 ###
-
-Puste sprawy, tzn. nie mają pól, więc nie ma jak ustalić ich typów.
-┌────────────────────┬────────────┬─────┐
-│        Typ         │ Dokumentów │ Pól │
-├────────────────────┼────────────┼─────┤
-│ BskPackageCodeList │ 1          │ 0   │
-├────────────────────┼────────────┼─────┤
-│ FsmAddress         │ 5          │ 0   │
-├────────────────────┼────────────┼─────┤
-│ FsmDiagnosticsData │ 642        │ 0   │
-└────────────────────┴────────────┴─────┘
-
+```json
+{
+  "context": {
+    "appName": "string",
+    "appVersion": "string",
+    "cacheUsage": "TO_USE",
+    "comment": "string",
+    "currentRole": "mrc-user",
+    "decodeRequest": "DATE_AND_LOB",
+    "decodeResult": "DATE_AND_LOB",
+    "defaultLuceneSortClause": "string",
+    "directRequest": false,
+    "eager4omdBuilder": "true",
+    "httpResponseCacheUsage": "NONE",
+    "ignoreAlternateFields": true,
+    "ignoreCaseHeaderInResponse": false,
+    "locale": "pl_PL",
+    "maxDepthResult": 3,
+    "maxResults": 1000,
+    "queryTimeout": 10000000,
+    "rootTagName": "variable",
+    "rootVersionContextID": "MRC-3.0.x",
+    "sourceOfRequest": "string",
+    "timeZone": "Europe/Warsaw",
+    "trustedData": false,
+    "userFullName": "string",
+    "userName": "admin",
+    "userRoles": [
+      "mrc-user", "mrc-useradmin"
+    ]
+  }
+}
+```
 
 ####################
 # GUI
@@ -206,6 +227,7 @@ hgdb:
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
-   
+26-Proxy-2_0-do-3_0
+
 mercury-docker:
    D018-Usunięcie-jednego-niepotrzebnego-serwera-Terrracota-w-konfiguracjach-3-węzłowych   
