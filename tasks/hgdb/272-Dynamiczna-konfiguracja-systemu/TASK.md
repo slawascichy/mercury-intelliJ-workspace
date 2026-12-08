@@ -99,3 +99,10 @@ Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properti
 ### Dwie instancje beana w jednej aplikacji (2026-12-08, log dev)
 
 Log dev pokazał dwie rejestracje `SystemSettingLogic` w odstępie ok. 5,6 s w `mercury-ws-app` (oba razy `Loaded 1 setting(s) ... (start)`, czyli proaktywne wczytanie działa). Przyczyna: bean jest skanowany z `logic-context.xml`, a ten plik ładują co najmniej dwa konteksty (kontekst webowy i kontekst warstwy Logic budowany przez `LogicRegistry`); nie sprawdzono, który z nich jest którym. Skutek bez poprawki: osobne pamięci podręczne, dostawca w `MercuryConfig` = ostatnio zarejestrowana instancja, a zapis z panelu i komunikat JMS (kolejka wirtualnego tematu może trafić tylko do jednego odbiorcy) odświeżałyby niekoniecznie tę instancję. Poprawka: pamięć podręczna, czas ostatniej próby, blokada i wątek wczytujący są statyczne (wspólne dla aplikacji), wątek startuje raz, a `@PreDestroy` przerywa tylko wątek uruchomiony przez własną instancję.
+
+### Wdrożenie na klaster i test (2026-12-08)
+
+- **Wydanie:** mercury 3.0.4.83 (lib 3.0.4.41), `mercury-docker` podbity `set-versions.sh --srv 3.0.4.83 --lib 3.0.4.41` (14 plików; niezacommitowane). Pakiet `mercury-install-package-3.0.4.83.POSTGRESQL.20261208.zip` i obraz `ibpm/mercury:mercury-hgdb-3.0.4.83` wysłane do Nexusa (konto claude, hasło podane przez autora w rozmowie, nie zapisane).
+- **DDL:** `com_system_settings` utworzona w bazie `mercury-common` na `mercury-cluster` (`02_system_settings_postgresql.sql`, 0 wierszy).
+- **Wdrożenie:** `kubectl set image` node1 → node2 → node3, rollouty OK, bez `helm upgrade`. Log node1: `Loaded 0 setting(s) for node node1 (start)`.
+- **Test propagacji (curl na NodePort 31444, sesja formularzowa `admin`, `?n=nodeX`):** zapis `mercury.view.maxPageSize=777` dla wszystkich węzłów na node1 był widoczny na node2 i node3 (`source=dynamic`, `effective=777`) po ok. 2 s (pierwszy odczyt po sondowaniu co 2 s); usunięcie nadpisania wróciło na node2 i node3 do wartości domyślnej 1000 w tym samym czasie. Komunikat JMS dociera więc do pozostałych węzłów.
