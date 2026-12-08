@@ -91,3 +91,7 @@ Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properti
 - **Katalog `Mercury`:** 11 ustawień czytanych raz i trzymanych w pamięci procesu, z `restartRequired`: `mercury.lang`, `mercury.territory`, `mercury.timezone`, `date.format.short/long/logger`, `mercury.logger.addDate`, `number.format.number/currency/currency.code/integer`. Domyślne z `MercuryConfigConst`. Test `SettingsCatalogTest.testStaticSettingsRequireRestart`.
 - **Maskowanie spoza katalogu:** `MercuryConfig.isSecret` uznaje za tajne nazwy zawierające `password`, `passwd`, `secret` albo kończące się na `token` (np. hasła JDBC w plikach, których nie ma w katalogu); ustawienie z katalogu rozstrzyga samo. `isSecret(null)` zwraca `false`. Test `testSecretLookingNameOutsideCatalogIsMasked`.
 - `cache.*`, `BQueryManager.*` itd. świadomie poza katalogiem (konfiguracja EhCache budowana ze wszystkich właściwości).
+
+### Proaktywne wczytanie ustawień (2026-12-08)
+
+`SystemSettingLogic.register()` po rejestracji dostawcy uruchamia daemonowy wątek `system-settings-loader`: wczytuje ustawienia z bazy zaraz po starcie i ponawia próbę do skutku (5 s, podwajane do 60 s), gdy baza jest niedostępna; kończy się po pierwszym udanym wczytaniu (także pustej tabeli) lub w `@PreDestroy`. Odczyt leniwy w `find` zostaje jako zapas. Powód: ustawienia mają być dostępne także wtedy, gdy nikt przed pierwszym użyciem nie zapytał o konfigurację. Test: `SystemSettingLogicTest.retryDelayGrowsAndIsCapped`; sam wątek niesprawdzony na działającym serwerze (log: `Loaded N setting(s) ... (start)`).
