@@ -102,6 +102,41 @@ Wszystkie wykonane tylko do odczytu przez `CaseSearchExtRest/searchByQuery` (wę
 - Zapytanie `*:*` nie działa (obserwacja 48), a pole `sla` w `FakeCaseMapper` ma znaną niezgodność typów (zadanie 257), więc go unikaj.
 - Szybkie powtórzenie: skrypt `~/lu2hgdb-run/` na masterze lub `curl` z tokenem (`rest_call` w `pipeline.sh`); przykładowe ciało: `{"context":{"userName":"admin","maxResults":10},"query":"...","page":{"size":10,"number":1}}`.
 
+## Przykłady dla paneli Group By, Date Metric i Field Metric (7.12.2026, klaster `mercury-cluster`, 3.0.4.75, indeks 21 992 599 dokumentów)
+
+Wszystkie sprawdzone tylko do odczytu na węźle 1 (zapytania z panelu: te same pola formularza). W polu „Okres” używaj pola `mrc_createDate`; poniższe zakresy dat to 20–21.02.2026 (`1771628400000` do `1771714800000`). **Ustaw „Maks. wyników” na dużą wartość** (np. 100000000) w panelach Group By i Date Metric: przy małej wartości agregat liczy tylko tyle dokumentów (z `maxResults` 50 grupa miała `cnt` 50).
+
+**Group By** (`groupByQuery`; pole „Group By” to lista pól i funkcji agregujących)
+
+| # | Zapytanie (`query`) | Group By | Wynik | Po co |
+|---|---|---|---|---|
+| G1 | `mrc_typeCodeValue:FsmAgreement AND mrc_createDate:[1771628400000 TO 1771714800000]` | `trunc(mrc_createDate, DD) as day, count(1) as cnt` | 2 wiersze: 20.02 = 1 260, 21.02 = 1 817 (razem 3 077), ok. 70 ms | liczba spraw na dzień; dobry do wykresu |
+| G2 | `mrc_typeCodeValue:(FsmAgreement OR FsmService OR FsmGpsPosition) AND mrc_createDate:[1771628400000 TO 1771714800000]` | `mrc_typeCodeValue, count(1) as cnt` | 3 wiersze (po jednym na typ; FsmAgreement 3 077) | podział według typu |
+| G3 | jak G1 | `trunc(mrc_createDate, DD) as day, count(1) as cnt, min(mrc_createDate) as first, max(mrc_createDate) as last` | jak G1 plus pierwsza i ostatnia data dnia (liczby w ms) | kilka funkcji agregujących naraz |
+| G4 | jak G1 | `count(1) as cnt` | 1 wiersz, `cnt` 3 077 | samo `count(1)` bez pól (naprawione w zadaniu 268) |
+
+Uwagi: (1) `trunc(..., HH)` zwraca poprawne grupy godzinowe, ale etykieta pokazuje tylko datę (`21-02-2026`), więc godzin nie da się odróżnić; do godzin użyj Date Metric `PER_HOUR`. (2) format miesiąca w `trunc` to `MO` (nie `MM`; dozwolone: YY, MO, WE, DD, HD, HH, MI, SS), nieznany format kończy się `IllegalArgumentException`. (3) **Zapytania obejmujące więcej niż 500 000 trafień są obcinane po cichu**: `mrc_typeCodeValue:FsmAgreement` (550 980 trafień) z `count(1)` daje `cnt` 500 000 i komunikat `ALL`; granica pochodzi z `lucene.query.maxHits`. Dlatego przykłady zawężają zapytanie zakresem dat. (4) Grupowanie po `mrc_status` w tym zakresie zwróciło jedną grupę bez wartości statusu, więc nie nadaje się na przykład.
+
+**Date Metric** (`dateMetricQuery`; pole „Pola dat” = `mrc_createDate`)
+
+| # | Zapytanie (`query`) | Okres | Czas trwania | Wynik |
+|---|---|---|---|---|
+| D1 | `mrc_typeCodeValue:FsmAgreement` | `mrc_createDate` 20–21.02.2026 | `PER_DAY` | 2026-02-20 = 3 073, 2026-02-21 = 4 |
+| D2 | `mrc_typeCodeValue:FsmAgreement` | jak D1 | `PER_HOUR` | grupy godzinowe (np. 2026-02-21 09 = 71, 12 = 68), wykres słupkowy z pikiem w godzinach pracy |
+
+Uwaga: zakres dat podaj w polu „Okres”; sam warunek w `query` nie ustawia przedziału wykresu. Daty w histogramie są w UTC (dlatego 3 073 spraw „20.02”: część to godz. 23 UTC). Pole `mrc_updateDate` nie istnieje w indeksie (`L0009`); używaj `mrc_createDate`.
+
+**Field Metric** (`fieldMetricQuery`; pole „Nazwa pola”, „Filtr”, „Najczęstsze”)
+
+| # | Pole | Filtr | Najczęstsze / sortowanie | Wynik | Po co |
+|---|---|---|---|---|---|
+| F1 | `mrc_typeCodeValue` | (pusty) | tak / malejąco | 84 wartości; FsmGpsPosition 6 082 682, CrsService 4 585 041, FsmService 3 171 238, Offer 1 270 104 | rozkład typów spraw |
+| F2 | `mrc_status` | (pusty) | nie | 4 wartości: a 19 959 919, n 981 795, z 1 050 591, o 294 | wszystkie wartości pola |
+| F3 | `mrc_status` | `a, n` | tak / malejąco | a 19 959 919, n 981 795 | filtr wartości (po przecinku, małe litery) |
+| F4 | `mrc_typeCodeValue` | (pusty), strona 5 | tak / rosnąco | stronicowanie: `FRAGMENT`, 84 wartości, 17 stron | sprawdzenie stronicowania |
+
+Znane problemy (do obserwacji): (1) filtr po polu o wartościach z wielkimi literami (`mrc_typeCodeValue`) małymi literami zwraca zero (`FsmAgreement, FsmService` daje wartości `fsmagreement` i `fsmservice` z licznością 0); (2) filtr z gwiazdką (`Fsm*`) daje `NO_DATA_FOUND`, a `*Agreement*` kończy się `PatternSyntaxException`.
+
 ## Stan otwartych pytań (6.12.2026)
 
 - **CCRTO (punkt 9), odpowiedź autora 2026-12-06:**
