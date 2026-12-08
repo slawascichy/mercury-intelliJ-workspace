@@ -3,7 +3,7 @@
 ####################
 - sccommon: 2.0.0.5 zrobione
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
-- mercury-lib: wydanie 3.0.4.37 zrobione
+- mercury-lib: wydanie 3.0.4.38 zrobione
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
 - mercury: wydanie lokalne 3.0.4.81 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.35.75.1 zrobione
@@ -224,6 +224,7 @@ hgdb:
    D267-Optymalizacja-zwrotki-metody-saveList
    D268-[GUI]-Panel-Query-executor
  B269-Implementacja-CCRTO-dla-usług-CaseBusinessExtRest
+>272-Dynamiczna-konfiguracja-systemu
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
