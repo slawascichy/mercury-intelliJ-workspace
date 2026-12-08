@@ -286,3 +286,5 @@ Mechanizm w 268, bez osobnego zadania. **`additionalDateRange` jest opcją**: gd
 **Zostaje poza 268:** obserwacja 263 (domyślny `maxgroups`, `ExitOnOutOfMemoryError`, sonda liveness), obserwacja 260 (`mercury-cmd` 3.1.4.60 i `lu2hgdb-runner`), zadanie 272.
 
 **Wydanie:** 3.0.4.81 (poprawka `count(1)` i opcja B) buduje autor lokalnie; wdrożenie na klaster `kubectl set image` po zgodzie autora.
+
+**Wdrożenie 3.0.4.81 (2026-12-08):** pakiet wysłany do Nexusa, obraz `mercury-hgdb-3.0.4.81` zbudowany i wypchnięty, `kubectl set image` node1→node2→node3 (JAVA_OPTS bez zmian, `percent=50`). Sprawdzenie: `groupByQuery` z samym `count(1) as cnt` (zakres 2000–2026) zwraca HTTP 200 w 1,9 s, 21 992 598 spraw (wcześniej `NullPointerException`). `lucene.query.groupby.codefields` na klastrze nieustawione i niezmierzone.
