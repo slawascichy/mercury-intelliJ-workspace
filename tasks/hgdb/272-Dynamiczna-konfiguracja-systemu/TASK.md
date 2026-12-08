@@ -1,0 +1,42 @@
+# [272] Dynamiczna konfiguracja systemu
+
+https://github.com/slawascichy/hgdb/issues/272
+
+**Status (2026-12-08):** projekt uzgodniony, kodu jeszcze nie ma. Gałąź `hgdb-272` w `mercury-lib` i `mercury` zostanie założona po zamknięciu zadania 268 (rytuał: push, PR, merge, `pull` na `master`) albo za zgodą autora z `hgdb-268`.
+
+## Cel
+
+Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properties` i `-D`/`JAVA_OPTS` na każdym węźle osobno, wymagające restartu) mają leżeć w bazie wspólnej dla węzłów, z powiadamianiem węzłów o zmianie, pamięcią podręczną i panelem GUI. Zadanie wyrosło z potrzeby listy pól kodów dla grupowania (obserwacja 262, opcja B), która ma być ustawiana dynamicznie.
+
+## Decyzje autora (2026-12-08)
+
+1. **Interfejs (ewentualnie klasa abstrakcyjna)** w `mercury-core`, pakiet `pro.ibpm.mercury.config` (repozytorium `mercury-lib`; nowa wersja `mercury-lib` jest akceptowana). Obsługuje pozycje o polach: `name`, `category`, `isSecret`, `value`.
+2. **Moduł indeksera Lucene** (`mercury-lucene-indexes-api`) nie komunikuje się z bazą: ma implementację plikową (obecna logika `LuceneProperty`: nadpisanie w procesie, `lucene.properties`, `-D`). `LuceneProperty` zostaje fasadą (14 miejsc wywołania w kodzie produkcyjnym się nie zmienia).
+3. **Encja w `mercury-entities`**, zgodnie z konwencją, związana z bazą **Common** (nie Default): pakiet `pro.ibpm.mercury.entities.common`, tabela `COM_…`, wzorzec `WsClient` z zadania 260 (interfejs `M…` w `mercury-core`, DAO w `mercury-dao-api`/`mercury-dao`, `dao-context.xml`, logika w `mercury-srv`, `logic-context.xml`, skrypty `db/common/*_{hsql,mssql,mysql,oracle,postgresql}.sql`).
+4. **`mercury-srv`** łączy bazę i Lucene: konfiguracja Springa podmienia implementację plikową na dynamiczną (z bazy).
+5. **`category`** służy do grupowania w panelu.
+6. **Kolumna z nazwą węzła** (`NODE_NAME`): wartość `*` albo pusta oznacza wszystkie węzły. W bazie zapisywane jest zawsze `*` (`NOT NULL DEFAULT '*'`; REST i panel zamieniają puste na `*`), kluczem unikalnym jest (`NAME`, `NODE_NAME`). Uzasadnienie normalizacji: PostgreSQL i MySQL dopuszczają wiele wierszy z `NULL` w kluczu złożonym, a Oracle zamienia pusty napis na `NULL`, więc `''` i `NULL` są nieodróżnialne (nie chodzi o duplikaty w Oracle: tam klucz złożony z częściowym `NULL` duplikaty odrzuca).
+
+## Projekt
+
+- **Nazwa encji** (propozycja, do potwierdzenia): `SystemSetting`, tabela `COM_SYSTEM_SETTINGS`. Pola: `NAME`, `CATEGORY`, `NODE_NAME` (domyślnie `*`), `IS_SECRET`, `VALUE` (do 4000 znaków; w Oracle semantyka znakowa, nie bajtowa), `VERSION`, `UPDATED_BY`, `UPDATED_AT`.
+- **Kolejność odczytu:** wiersz dla własnego węzła, potem wiersz `*`, potem plik lub `-D`, potem wartość domyślna z katalogu (baza ma pierwszeństwo przed plikiem). Nazwę węzła zna `NodeConfigProperties.getNodeName()` (`mercury-core-server`); w instalacji niezgrupowanej obowiązują tylko wiersze `*`.
+- **Katalog ustawień w kodzie:** nazwa, kategoria, wartość domyślna, opis, walidacja, znacznik wrażliwości. Baza trzyma tylko nadpisania (pusta tabela = wartości domyślne), więc upgrade nie ładuje wierszy predefiniowanych.
+- **Odczyt na ścieżce zapytań** (`LuceneProperty.get`) bierze niezmienną migawkę z pamięci, wymienianą po powiadomieniu; bez zapytania do bazy przy odczycie.
+- **Powiadamianie:** `mercury-srv` podłącza JMS (Virtual Topic bez wygasania komunikatów, wzorzec `LicenseKeyChangesSender`/`Receiver`); implementacja w bazie udostępnia tylko `reload()` i sprawdzenie wersji. Dodatkowo okresowe porównanie wersji (np. co minutę) na wypadek zgubionego komunikatu.
+- **`isSecret`:** maskowanie w REST i panelu, wartość nigdy w logach; szyfrowania w bazie na razie nie ma.
+- **Nie wszystko jest przenoszone:** połączenie z bazą, adresy Terracotty i ActiveMQ zostają w plikach. Do bazy trafiają tylko ustawienia zmieniane w locie.
+- **Zasady:** nowe klasy w pakiecie `org.mercury` tam, gdzie to możliwe; zmiana API REST wymaga uzupełnienia kluczy `openapi-docs_*.properties`; zmiana schematu bazy idzie ze skryptami dla wszystkich dostawców.
+
+## Etapy
+
+1. **Interfejs, implementacja plikowa, fasada `LuceneProperty`** (bez bazy i panelu). Wymaga wydania `mercury-lib` i podbicia jej wersji w `mercury`. Na tym etapie można zrobić opcję B z obserwacji 262: właściwość `lucene.query.groupby.codefields` (lista pól indeksu) i bufor „porządek DocValues → wartość stored” w `GroupByFieldReader` z zabezpieczeniem próbkowym (stored czytane przy pierwszych 3 trafieniach na wartość; różnica wyłącza bufor dla pola).
+2. **Encja, DDL, DAO, logika, implementacja z bazy, podmiana w `mercury-srv`, pamięć podręczna i powiadamianie JMS.**
+3. **REST i panel GUI** (wzorce: `LoggerLevelsExtRest` i `loggers.jsp`, `WsClientAdminController`): przegląd i ustawianie pozycji, grupowanie po `category`, nadpisania per węzeł.
+4. **Stopniowe przenoszenie istniejących właściwości** (najpierw `lucene.query.groupby.*` i `mercury.query.parallel.*`, dziś ustawianych przez `JAVA_OPTS`).
+
+## Otwarte
+
+- Potwierdzenie nazwy encji (`SystemSetting`).
+- Termin założenia gałęzi `hgdb-272` (po zamknięciu 268 czy z `hgdb-268`).
+- Skąd bierze się dostawca nazwy węzła dla interfejsu w `mercury-core` (parametr czy dostawca).

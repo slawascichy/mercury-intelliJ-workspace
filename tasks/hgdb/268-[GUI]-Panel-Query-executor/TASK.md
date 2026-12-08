@@ -60,7 +60,7 @@ typy output: XML, JSON, Excel JSON
 4. **`resultTypeName`:** oczekuje nazwy (kodu) typu i następuje niejawna konwersja wyniku do tego typu przez zbiór nazw pól (np. `ZpiAddress` na `EliAddress`). Potwierdzone w kodzie: `CaseSearchBusiness.searchByQueryWithResultType` ładuje typ po kodzie (`typeCode`, `MType.QgetByCodeLastVersion`) i przekazuje go do `searchIndex(..., returnTypeCase)`; przy podanym `resultTypeName` pamięć podręczna transformatora jest wyłączana na czas wywołania (kontekst dostaje tymczasowo brak użycia cache), co panel powinien pokazać w opisie opcji. Lista w selecie to kody typów spraw.
 5. **Rozmiar strony 100:** limit panelu, nie serwera.
 6. **Dane osobowe:** wynik bez maskowania (panel tylko dla `mrc-sysadmin`); jeśli panel zostanie udostępniony innym rolom, dodać opcję anonimizacji. Zapisane jako obserwacja 242 w `docs/obserwacje.md`.
-7. **Gałąź i numer:** `hgdb-268`. Do założenia po zamknięciu `hgdb-257c` (w `mercury` jest teraz niezatwierdzona zmiana `SecurityContextHelper` na `hgdb-257c`), z aktualnego `master`.
+7. **Gałąź i numer:** `hgdb-268`. Gałąź `hgdb-268` założona i używana (stan 2026-12-08: `mercury`, `mercury-lib`, `mercury-docker`, `mercury-cmd`).
 
 8. **Dodatkowy typ wyjścia `LIST_PARAMETERS` (5.12.2026):** `outputType` dostaje piątą wartość. Po jej wybraniu panel pokazuje pole tekstowe z nazwami parametrów typu (pól spraw) rozdzielonymi przecinkiem, bez walidacji. Wartość domyślna pola: `mrc_case_id` i 2-3 pola z nagłówka sprawy (np. odpowiednik `typeCode`; dokładną listę ustalić przy implementacji na podstawie `CaseHeader`). Wynik to reprezentacja `MrcPagedResult`, w której elementami są `MrcSimplePropertyMapGroupedByCaseId` (`caseId` plus `fields` jako `MrcSimplePropertyMap`), czyli ten sam kształt co zwraca `getCaseParamsByParamNames`. Dla tego typu `resultTypeName`, jak dla `CASE_NARRATIVE`, nie ma znaczenia (wynik wyznacza lista pól), więc select `resultTypeName` jest wyłączony.
 
@@ -143,7 +143,7 @@ Znane problemy (do obserwacji): (1) filtr po polu o wartościach z wielkimi lite
   - **`resultTypeName` jest aktywny** także dla `CCRTO_OPENAPI_XML` i `CCRTO_OPENAPI_JSON`: użytkownik wybiera typ, do którego mają być skonwertowane sprawy, zanim powstanie odpowiedź. Konwersja do typu nie ma nic wspólnego ze standardem CCRTO, więc select `resultTypeName` w panelu jest wyłączony tylko dla `CASE_NARRATIVE` i `LIST_PARAMETERS`.
   - **Kształt odpowiedzi (rozstrzygnięte 2026-12-06):** stronicowany zbiór `CcrtoPropertyCase` (z informacją o stronie, jak w pozostałych wynikach stronicowanych). Dokładny kształt koperty (nazwy pól strony, przestrzenie nazw XML) ustalić przy implementacji na podstawie `case_sample.v2.xml` i zadania 269.
   - Zależność od zadania 269 (konwersja `MrcObject` → `CcrtoPropertyCase`) bez zmian.
-- **Gałąź:** `hgdb-268` do założenia po zamknięciu `hgdb-267` (PR i merge po stronie autora) i z aktualnego `master`; `hgdb-257c` w `mercury` do ustalenia, czy jest zamknięta.
+- **Gałąź:** `hgdb-268` założona (stan 2026-12-08); PR i merge po stronie autora.
 - Pierwszy krok kodu (propozycja): `outputType` w `SearchByQueryWithResultTypeRequest` i rozgałęzienie w `CaseSearchExtRest.searchByQuery`, potem panel.
 
 ## Obserwacja 246: kolejność wyniku `findByIdList` (decyzja autora 2026-12-06, w ramach 268)
@@ -272,3 +272,17 @@ Mechanizm w 268, bez osobnego zadania. **`additionalDateRange` jest opcją**: gd
 - **Frontend:** wspólne fragmenty `pages/admin/include/queryTester{Style,Period,Options,Results,Lib}.jsp`. Biblioteka `QT.start(konfiguracja)` niesie całą logikę, panel to formularz i konfiguracja (pola, opcje kontekstu, podpowiedzi, `collect`/`body`/`validate`). Wykres jest w czystym SVG (słupkowy i liniowy, do 8 serii, paleta kategorialna o stałej kolejności, podpowiedź po najechaniu), bez bibliotek zewnętrznych.
 - **Teksty:** wspólne klucze `admin.querytester.*`, własne `admin.groupbytester.*`, `admin.datemetrictester.*`, `admin.fieldmetrictester.*`; `AdminMessages.forPage` przyjmuje kilka stron (szczegółowa przesłania wspólną we wszystkich językach). Klucze pl i en są, de/es/fr/ko wykonuje translator (`localization-project`); do tego czasu `AdminMessagesTest.everyAdminKeyExistsInAllLanguages` pada (zamierzona blokada).
 - **Ikona pomocy** (`mercury-gui-core`, wspólny szablon `mercury-ui/navbar.jsp`, więc w `mercury-ws-app` i `mercury-gui-auth`): „?” obok wyboru języka, otwierana w nowej karcie. Adres liczy `org.mercury.gui.help.HelpLinks` ze ścieżki strony (najdłuższy pasujący prefiks; przy forwardzie bierze adres pierwotny). Reguły i adres bazowy są w `mercury-ui-help.properties`, filtrowanym przez Maven (`hgdb.docs.baseUrl`, domyślnie `https://hgdb.org`, nadpisanie `-Dhgdb.docs.baseUrl=...`), czyli ustawiane przy budowaniu, nie w konfiguracji produkcyjnej. Mapowanie: `/mercury-ws-app/` i pozostałe strony → `intro`; `/mercury-gui-auth/*` → `GUI_Application_overview/Auth_administration`; `admin/secretaries` → `GUI_Application_overview/Data_secretaries`; `admin/lucene-queries` i cztery testery → `API/Search_services` (osobnych artykułów brak). Język dokumentacji: `pl` dla interfejsu polskiego, `en` dla pozostałych (w `docusaurus-hgdb` są tylko `pl` i `en`). Klucz tekstu `mgui.help` dodany do pl i en (pozostałe języki biorą angielski z pakietu bazowego do czasu tłumaczenia). Test: `HelpLinksTest`.
+
+## Agregacja groupBy, części zdalne i domknięcie (2026-12-08)
+
+**Rozwiązane (obserwacje 257, 259, 261, 262; szczegóły w `docs/obserwacje.md`):**
+
+- `groupByQuery` liczy grupy na bieżąco w kolektorze (`GroupByMetricQuery`, `DocGroupByAggregateCollector`, `DocGroupByJoinCollector` dla CHILD/PARENT), pamięć zależy od liczby grup (`lucene.query.groupby.maxgroups`), wynik nie jest obcinany `maxHits`. Odczyt pól z DocValues (`lucene.query.groupby.read`).
+- Części zdalne (RMI `groupByQueryPart`): działają na klastrze 3.0.4.80. Podział na części jest po **wartościach** zakresu dat, nie po liczbie dokumentów, więc zakres musi pasować do rozkładu dat (zakres 1970–2100 dawał 94,7 s i puste części zdalne, zakres 2000–2026 dał 29,3 s przy poprawnych 21 992 598 sprawach).
+- `count(1)` bez pól grupujących: naprawione w `isApplicable` (jedna grupa z pustym kluczem), testy `GroupByMetricQueryTest` (21 testów).
+- Przyczyna niestabilnych testów (259): `FakeCaseMapper.getLuceneFields()` zmieniał współdzieloną mapę bazową; naprawione kopią. Produkcyjne mappery nie mają tego błędu.
+- Opcja B z obserwacji 262: `lucene.query.groupby.codefields` (plikowo, przez `LuceneProperty`), tryb `CODED` w `GroupByFieldReader`; dynamiczne ustawienie dostarczy zadanie 272 przez fasadę `LuceneProperty`, bez zmian w kodzie grupowania.
+
+**Zostaje poza 268:** obserwacja 263 (domyślny `maxgroups`, `ExitOnOutOfMemoryError`, sonda liveness), obserwacja 260 (`mercury-cmd` 3.1.4.60 i `lu2hgdb-runner`), zadanie 272.
+
+**Wydanie:** 3.0.4.81 (poprawka `count(1)` i opcja B) buduje autor lokalnie; wdrożenie na klaster `kubectl set image` po zgodzie autora.

@@ -5,9 +5,9 @@
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
 - mercury-lib: wydanie 3.0.4.36 zrobione
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
-- mercury: wydanie lokalne 3.0.4.79 zrobione
+- mercury: wydanie lokalne 3.0.4.80 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.35.75.1 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.59 zrobione
+- mercury-cmd: wydanie lokalne 3.1.4.60 zrobione
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 + PR + merge i usunięcie gałęzi
