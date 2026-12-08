@@ -3,11 +3,11 @@
 ####################
 - sccommon: 2.0.0.5 zrobione
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
-- mercury-lib: wydanie 3.0.4.36 zrobione
+- mercury-lib: wydanie 3.0.4.37 zrobione
 - mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
-- mercury: wydanie lokalne 3.0.4.80 zrobione
+- mercury: wydanie lokalne 3.0.4.81 zrobione
 - hgdb-client-open: wydanie lokalne 3.4.35.75.1 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.60 zrobione
+- mercury-cmd: wydanie lokalne 3.1.4.61 zrobione
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 + PR + merge i usunięcie gałęzi
@@ -104,14 +104,14 @@ netsh winsock reset
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.1.4.54"
+export TAG_VERSION="3.0.4.81"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-267
+export BRANCH_VERSION=hgdb-268
 git push origin ${BRANCH_VERSION}
 ```
 

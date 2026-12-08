@@ -20,7 +20,7 @@ Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properti
 ## Projekt
 
 - **Nazwa encji** (propozycja, do potwierdzenia): `SystemSetting`, tabela `COM_SYSTEM_SETTINGS`. Pola: `NAME`, `CATEGORY`, `NODE_NAME` (domyślnie `*`), `IS_SECRET`, `VALUE` (do 4000 znaków; w Oracle semantyka znakowa, nie bajtowa), `VERSION`, `UPDATED_BY`, `UPDATED_AT`.
-- **Kolejność odczytu:** wiersz dla własnego węzła, potem wiersz `*`, potem plik lub `-D`, potem wartość domyślna z katalogu (baza ma pierwszeństwo przed plikiem). Nazwę węzła zna `NodeConfigProperties.getNodeName()` (`mercury-core-server`); w instalacji niezgrupowanej obowiązują tylko wiersze `*`.
+- **Kolejność odczytu:** wiersz dla własnego węzła, potem wiersz `*`, potem `-D`, potem plik, potem wartość domyślna z katalogu. Kolejność dynamic -> `-D` -> plik (decyzja autora 2026-12-08). Nazwę węzła zna `NodeConfigProperties.getNodeName()` (`mercury-core-server`); w instalacji niezgrupowanej obowiązują tylko wiersze `*`.
 - **Katalog ustawień w kodzie:** nazwa, kategoria, wartość domyślna, opis, walidacja, znacznik wrażliwości. Baza trzyma tylko nadpisania (pusta tabela = wartości domyślne), więc upgrade nie ładuje wierszy predefiniowanych.
 - **Odczyt na ścieżce zapytań** (`LuceneProperty.get`) bierze niezmienną migawkę z pamięci, wymienianą po powiadomieniu; bez zapytania do bazy przy odczycie.
 - **Powiadamianie:** `mercury-srv` podłącza JMS (Virtual Topic bez wygasania komunikatów, wzorzec `LicenseKeyChangesSender`/`Receiver`); implementacja w bazie udostępnia tylko `reload()` i sprawdzenie wersji. Dodatkowo okresowe porównanie wersji (np. co minutę) na wypadek zgubionego komunikatu.
@@ -40,3 +40,18 @@ Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properti
 - Potwierdzenie nazwy encji (`SystemSetting`).
 - Termin założenia gałęzi `hgdb-272` (po zamknięciu 268 czy z `hgdb-268`).
 - Skąd bierze się dostawca nazwy węzła dla interfejsu w `mercury-core` (parametr czy dostawca).
+
+## Podpięcie do `MercuryConfig` (decyzja autora 2026-12-08)
+
+- Nazwa encji `SystemSetting` (tabela `COM_SYSTEM_SETTINGS`) potwierdzona. Gałąź `hgdb-272` założona w `mercury` i `mercury-lib` (z `master` po merge 268).
+- Dynamika wpinana w `MercuryConfig` (`mercury-lib/mercury-core`, 98 miejsc użycia `MercuryConfig.getInstance().get`): interfejs dostawcy w `pro.ibpm.mercury.config`, punkt podpięcia w `MercuryConfig`, domyślnie bez dostawcy (implementacja plikowa). `mercury-srv` rejestruje dostawcę z bazy Common (węzeł, potem `*`).
+- **Kolejność:** dynamic -> `-D` -> plik. Dziś `MercuryConfig.get` czyta `-D` przed plikiem, więc dochodzi tylko dostawca na początku. `LuceneProperty` (dziś: nadpisanie, `lucene.properties`, `-D`) ma korzystać z `MercuryConfig` po `lucene.properties`.
+- Uwagi: pola statyczne z cache w `MercuryConfig` (`getDateFormat` itd.) nie będą dynamiczne (w katalogu „wymaga restartu”); parametry połączenia z bazą nie mogą iść z dostawcy bazodanowego (dostawca zgłasza „niegotowy”); `getPropertyList()` ma maskować `isSecret`.
+
+## Etap 1: stan (2026-12-08, gałąź `hgdb-272`, niezacommitowane)
+
+- **`mercury-lib/mercury-core`:** `IConfigSetting` (nazwa, kategoria, `isSecret`, wartość), `IConfigValueProvider` (`find(name)`), w `MercuryConfig`: `setValueProvider`, `getDynamic`, `get` w kolejności dynamic -> `-D` -> plik (błąd dostawcy i brak wartości przechodzą do `-D`). Test `MercuryConfigDynamicTest` (4 testy) przechodzi.
+- **`mercury/mercury-lucene-indexes-api`:** `LuceneProperty.get`: nadpisanie w procesie -> `MercuryConfig.getDynamic` -> `-D` -> `lucene.properties` (dotąd plik był przed `-D`). Wymaga nowego `mercury-core`, więc `mercury` skompiluje się dopiero po lokalnym wydaniu `mercury-lib` z tą zmianą.
+- **Zostaje w etapie 1:** maskowanie `isSecret` w `MercuryConfig.getPropertyList()` (po wprowadzeniu encji), katalog ustawień (domyślne wartości, kategorie, „wymaga restartu”) i test `LuceneProperty` z dostawcą dynamicznym.
+
+**Etap 1, ciąg dalszy (2026-12-08):** po wydaniu `mercury-lib` 3.0.4.37 moduły `mercury-lucene-indexes-api` i `mercury-lucene-indexes` kompilują się. Test `LucenePropertyTest` (kolejność: nadpisanie, dynamic, `-D`, plik; 2 testy) przechodzi. Do `.m2` skopiowano jar i pom encji `POSTGRESQL-3.0.4.37`, naprawiono pom `mercury-lib-3.0.4.37` (był ZIP) i odświeżono pom rodzica `mercury`.
