@@ -76,3 +76,18 @@ Ustawienia zmieniane w locie (dziś pliki `lucene.properties`, `mercury.properti
 - **Strona:** `/admin/settings` (`AdminPagesController`, `pages/admin/settings.jsp`): filtr kategorii, szukanie, „tylko nadpisane”, edycja (węzeł lub puste = `*`, wartość, pole hasła dla ustawień tajnych), usuwanie nadpisań, znacznik „wymaga restartu”. Link na stronie głównej (`index.jsp`).
 - **Teksty:** `admin.settings.*` i `app.index.systemSettings` w `WebAppMsg_pl/en.properties` (de/es/fr/ko z łańcucha zapasowego pl, en; do uzupełnienia translatorem).
 - **Do sprawdzenia po wdrożeniu na dev:** wygląd i działanie strony, test z dwoma węzłami (komunikat JMS), tabela `COM_SYSTEM_SETTINGS` w bazie common dev Tomcata, `help.path` w `mercury-ui-help.properties` (bez wpisu).
+
+## Etap 4: migracja ustawień do katalogu (2026-12-08, częściowo, niezacommitowane)
+
+- **`lucene.query.maxHits` był tylko plikowy:** `MLuceneIndexerSupport.getMaxHits` czytał `LuceneConfig` bezpośrednio, więc wartość z bazy i `-D` go nie dotyczyły. Teraz czyta `LuceneProperty.get` (dynamic → -D → plik). Zmiana kolejności: dotąd `-D` nie działało dla tego klucza.
+- **Katalog Lucene:** dodane `lucene.reader.pool` i `lucene.reader.refreshMs` (czytane przy każdym użyciu przez `LuceneProperty`); razem 14 ustawień.
+- **Nowe źródło `ServerSettingDefinitions` (mercury-srv, kategoria „Serwer”, 8 ustawień):** `mercury.case.update.lockTimeoutSeconds`, `mercury.typeCase.update.lockTimeoutSeconds`, `mercury.view.maxPageSize`, `mercury.ws.security.oauthClientId`, `mercury.ws.security.oauthClientSecret` (**secret**; czytany przy każdym żądaniu w `WsContextVerifier`), a z `restartRequired`: `mercury.actionWithReturn.timeout`, `mercury.cache.caseObject.shared.enabled`, `...shared.minCostMs`. Nazwy są literałami (stałe leżą w modułach, od których srv nie zależy); test `ServerSettingDefinitionsTest` (3) przechodzi.
+- **Komentarze w `lucene.properties`** (integrations, mercury-srv, mercury-ws-server): „plik ma pierwszeństwo” zastąpione właściwą kolejnością. Kopie w katalogach testowych i `mercury-server` bez zmian.
+- **Tłumaczenia panelu** (de/es/fr/ko) przygotował translator Gemini (`localizer.py translate`, walidacja bez błędów), dopisane do `WebAppMsg_*.properties`.
+- **Nie zrobione (wymaga wydania mercury-lib):** wpisy „wymaga restartu” dla statycznych ustawień `mercury-core` (formaty dat/liczb, `mercury.lang`, `mercury.territory`, `mercury.timezone`, `cache.*`) i maskowanie kluczy tajnych w `getMaskedPropertyList` poza katalogiem.
+
+### Domknięcie `mercury-lib` przed wydaniem (2026-12-08)
+
+- **Katalog `Mercury`:** 11 ustawień czytanych raz i trzymanych w pamięci procesu, z `restartRequired`: `mercury.lang`, `mercury.territory`, `mercury.timezone`, `date.format.short/long/logger`, `mercury.logger.addDate`, `number.format.number/currency/currency.code/integer`. Domyślne z `MercuryConfigConst`. Test `SettingsCatalogTest.testStaticSettingsRequireRestart`.
+- **Maskowanie spoza katalogu:** `MercuryConfig.isSecret` uznaje za tajne nazwy zawierające `password`, `passwd`, `secret` albo kończące się na `token` (np. hasła JDBC w plikach, których nie ma w katalogu); ustawienie z katalogu rozstrzyga samo. `isSecret(null)` zwraca `false`. Test `testSecretLookingNameOutsideCatalogIsMasked`.
+- `cache.*`, `BQueryManager.*` itd. świadomie poza katalogiem (konfiguracja EhCache budowana ze wszystkich właściwości).
