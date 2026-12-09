@@ -288,3 +288,13 @@ Mechanizm w 268, bez osobnego zadania. **`additionalDateRange` jest opcją**: gd
 **Wydanie:** 3.0.4.81 (poprawka `count(1)` i opcja B) buduje autor lokalnie; wdrożenie na klaster `kubectl set image` po zgodzie autora.
 
 **Wdrożenie 3.0.4.81 (2026-12-08):** pakiet wysłany do Nexusa, obraz `mercury-hgdb-3.0.4.81` zbudowany i wypchnięty, `kubectl set image` node1→node2→node3 (JAVA_OPTS bez zmian, `percent=50`). Sprawdzenie: `groupByQuery` z samym `count(1) as cnt` (zakres 2000–2026) zwraca HTTP 200 w 1,9 s, 21 992 598 spraw (wcześniej `NullPointerException`). `lucene.query.groupby.codefields` na klastrze nieustawione i niezmierzone.
+
+**Pomiar `lucene.query.groupby.codefields=mrc_status` na klastrze (2026-12-09, 3.0.4.83, ok. 22 mln spraw, `percent=50`):** `groupByQuery` `mrc_status, count(1) as cnt`, zakres dat 2000–2026, wywołanie panelu `/admin/group-by-tester/execute` na node1, nadpisanie ustawiane z panelu `/admin/settings` dla `*` (bez restartu).
+
+| Stan | Czas | Wynik |
+|---|---|---|
+| bez `codefields` (domyślnie) | 29,3 s; 27,4 s | A 19 959 919, N 981 795, O 294, Z 1 050 591 |
+| `codefields=mrc_status` | 1,37 s; 1,45 s | identyczny |
+| po usunięciu nadpisania | 27,4 s; 28,6 s | identyczny |
+
+Przyspieszenie ok. 20×, wynik bez zmian. **Pułapka pomiaru:** `cacheUsage=NONE` nie omija pamięci podręcznej wyniku zapytania; przy powtórzeniu tego samego zapytania odpowiedź przychodzi w ok. 1,5 s niezależnie od ustawień (pierwsze podejście dawało takie czasy i było bezwartościowe). Każde wywołanie trzeba różnicować (tu: koniec zakresu dat −1 ms).
