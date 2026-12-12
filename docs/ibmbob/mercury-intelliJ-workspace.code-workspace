@@ -1,0 +1,47 @@
+{
+	"folders": [
+		{
+			"path": "../.."
+		},
+		{
+			"path": "../../../scisoftware-webpage/docusaurus-hgdb"
+		},
+		{
+			"path": "../../../ccrto-openapi"
+		},
+		{
+			"path": "../../../bpm-security-provider"
+		},
+		{
+			"path": "../../../hgdb-grafana-datasource"
+		},
+		{
+			"path": "../../../fast-ksef-app"
+		},
+		{
+			"path": "../../../mercury"
+		},
+		{
+			"path": "../../../mercury-client"
+		},
+		{
+			"path": "../../../hgdb-client-open"
+		},
+		{
+			"path": "../../../mercury-cmd"
+		},
+		{
+			"path": "../../../mercury-docker"
+		},
+		{
+			"path": "../../../mercury-lib"
+		},
+		{
+			"path": "../../../poi-toolkit"
+		},
+		{
+			"path": "../../../sccommon"
+		}
+	],
+	"settings": {}
+}
