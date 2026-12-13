@@ -74,6 +74,10 @@ Nie analizujemy dalej negatywnych skutków (autor obserwuje je od dawna: zwielok
 2. Jeśli nadal powstaje drugi kontekst: log TRACE ze stosem w `buildApplicationContext()` (znalezienie następnego wcześniejszego użycia).
 3. Test MERC_0168, propagacja ustawień (zapis na node1 widoczny na node2/3), zamykanie aplikacji (restart węzła bez zawieszeń).
 
+## Wynik wdrożenia 3.0.4.90 (2026-12-13, klaster)
+
+`node1` po wymianie: `PersistenceUnitInfo` po 1 (`mercuryDB`, `mercuryDBCommon`; było 2 + 2), „start węzła” 1 (było 2), `SystemSettingLogic` „Registered…” 1 (było 2), `registerContainer` 12 (było 24). Drugi kontekst Springa już nie powstaje; potwierdza to hipotezę o wyzwalaczu (wcześniejsze użycie rejestru przed `…Aware`). Węzły `node2` i `node3` wymienione na 3.0.4.90 (liczby w sekcji niżej, jeśli dopisane). Zostaje test MERC_0168, propagacja ustawień i zamykanie aplikacji (restart węzła bez zawieszeń).
+
 ## Zasady
 
 - Nowe klasy w pakiecie `org.mercury` tam, gdzie to możliwe.
