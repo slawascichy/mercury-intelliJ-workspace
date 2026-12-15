@@ -15,7 +15,7 @@ Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.90"
+export TAG_VERSION="3.0.4.90.2"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
@@ -227,7 +227,7 @@ hgdb:
    D268-[GUI]-Panel-Query-executor
  B269-Implementacja-CCRTO-dla-usług-CaseBusinessExtRest
    D272-Dynamiczna-konfiguracja-systemu
->278-Zamykanie-kontenera-SIGTERM
+   D278-Zamykanie-kontenera-SIGTERM
 
 hgdb-utils:
    D011-Przerobić-mechanizmy-LC-tak-aby-wykorzystać-picocli
