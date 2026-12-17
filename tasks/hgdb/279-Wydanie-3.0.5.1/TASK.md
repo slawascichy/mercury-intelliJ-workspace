@@ -49,3 +49,32 @@ Decyzja autora: `fscontext` i `providerutil` wylatują z projektu, jeżeli da si
 - Zależności testowe `ojdbc6`, `mysql-connector-java`, `mssql-jdbc` w `mercury-lib` i `mercury` (scope test, do pakietu nie trafiają): decyzja autora, zostawić czy usunąć razem z testami dialektów.
 - Dokumentacja (docusaurus): załącznik „Annex 1 Third Party Software” (en, pl) wymienia sterowniki Oracle, Microsoft i MySQL jako dostarczane w `jdbcdrivers`; poprawić i dopisać sekcję, skąd pobrać sterowniki.
 - Obserwacja 215 oznaczę ✅ po wydaniu i weryfikacji.
+
+### Stan 2026-12-17 (po lokalnych wydaniach)
+
+**Zrobione**
+- Lokalne wydania (autor): `mercury-lib` 3.0.5.1, `mercury` 3.0.5.1, `hgdb-client-open` 3.5.1.1.1, `mercury-cmd` 3.1.5.1; zmiany zatwierdzone.
+- Testy z pamięciową fabryką JNDI: `MemoryInitialContextFactoryTest` (5), `WsServerTest` (5, w tym `testMERC_0168_Scenarios`), `mercury-dao` (19) i `mercury-mock` (2) bez błędów; `SrvTest` przechodzi (autor).
+- `SrvTest` wykrył osobny błąd testów: `MERC_0168_Scenarios` i `MrcTypeGeneratorScenario` podmieniały `EntityManager` w singletonach sekretarzy typów i nie przywracały go po zamknięciu (kolejny scenariusz kończył się „Session/EntityManager is closed”). Naprawione: `getEm()` w `ICaseTypesSecretaryAction` i `IDocumentTypesSecretaryAction`, przywracanie w `finallyAction`.
+- Pakiet instalacyjny `mercury-install-package-3.0.5.1` (zip `...POSTGRESQL.20261217.zip`) zbudowany, `verify` (w tym 5a) przechodzi. Sprawdzone osobno: `jdbcdrivers` ma tylko `postgresql-42.7.14.jar` i `README.txt`; w `lib`, `libExt`, `lib20`, `jdbcdrivers`, czterech WAR-ach i zipie nie ma sterowników Oracle/MySQL/MSSQL/jTDS ani `fscontext`/`providerutil`; `commandLine.properties` ma `MemoryInitialContextFactory`.
+- Zależności testowe `ojdbc6`, `mysql-connector-java`, `mssql-jdbc`: decyzja autora, zostają (scope test).
+
+**Zostaje do zrobienia**
+- Test CLI (`index-backup`) z pakietu 3.0.5.1 (wymaga bazy i Terracotty uruchomionych przez autora).
+- Obrazy Docker z wydanych wersji i konfiguracja rejestrów (czeka na odpowiedzi autora); skrypty publikacji przygotuję, uruchamia autor.
+- Profile lokalne (`.gitignore`) z `RefFSContextFactory`: `mercury-lib/.../scichy/test.properties` i profile `scichy` w `mercury`.
+- Dokumentacja (docusaurus): „Annex 1 Third Party Software” (en, pl) i sekcja, skąd pobrać sterowniki.
+- Obserwacja 215 oznaczę ✅ po wydaniu i weryfikacji.
+
+**Uwaga o `.m2`**: po `install` rodzica POM-y `mercury-lib-3.0.5.1` i `hgdb-client-open-3.5.1.1.1` w `D:\workspace\.m2` bywają archiwami ZIP (błąd „Non-parseable POM”); naprawa: wypakować `META-INF/maven/io.hgdb.mercury/<artefakt>/pom.xml` nad plik `.pom`.
+
+### Obrazy i rejestry (stan 2026-12-17)
+
+- **Test CLI** z pakietu 3.0.5.1 wykrył błąd: `command-local-context.xml` (mercury-srv-cmd) pobierał `${schelper.naming.provider.url}`, którego już nie ma w `commandLine.properties`. Naprawione (usunięta właściwość `java.naming.provider.url`), autor wydał mercury-cmd 3.1.5.1 ponownie; pakiet zip 3.0.5.1 ma poprawkę. `jdbc-test` i `validate-entities Case` na pamięciowym JNDI przechodzą (baza `mercury-db-test`).
+- **Dane rejestrów**: plik `mercury-docker/registry_credentials.txt` (w `.gitignore`; wzór `registry_credentials_example.txt`), klucze `HGDB_REGISTRY_<DEV|PRD>_{NAMESPACE,DOCKER,DOCKER_USER,DOCKER_PASSWORD,PACKAGES,PACKAGES_USER,PACKAGES_PASSWORD}`. DEV: Nexus wewnętrzny (`nexus.scisoftware.local:5000`, pakiety `:8081/repository/mercury-docker-packages`); PRD: Docker Hub (`docker.io/`, przestrzeń `scisoftware`) i pakiety `nexusrepo.scisoftware.pl/repository/mercury-docker-packages`.
+- **Skrypty** (`mercury-docker/bin/release`): `registry-lib.sh` (odczyt pliku wiersz po wierszu), `build-and-push-images.sh --env dev|prd [--build-from dev|prd] [--all]` (budowa raz, wysyłka do wybranego rejestru; prd po dev: `--env prd --no-build`), `upload-packages.sh --env dev|prd`. Wysyłki prd uruchamia autor.
+- **Nazwy i znaczniki**: `<przestrzeń>/<obraz>`; serwer `mercury-hgdb-<wersja>`, pomocnicze `mercury-hgdb-3.0-<wersja produktu>` (postgres `17`, activemq `5.19.12`, ehcache `3.10.8`, poi-server `4.1.0.5`; mercury-lb `mercury-hgdb-3.0`). Kompozycje, charty (`image.registry: scisoftware/`, nowe `postgresTag`, `poiServerTag`) i README zaktualizowane; domyślny `PACKAGES_URL` w Dockerfile'ach to publiczne repozytorium raw. `HGDB_VERSION` = `3.0.5.1.POSTGRESQL.20261217`.
+- **Stan (2026-12-17, wieczór)**: po restarcie Nexusa wysłano pakiet instalacyjny 3.0.5.1 do dev (`upload-packages.sh --env dev`; skrypt ma pauzę i kończy się kodem 3 po błędzie HTTP 429) i zbudowano oraz wysłano obrazy dev (`build-and-push-images.sh --env dev --all`, kod 0): `scisoftware/mercury:mercury-hgdb-3.0.5.1`, `mercury-lb:mercury-hgdb-3.0`, `postgres:mercury-hgdb-3.0-17`, `activemq:mercury-hgdb-3.0-5.19.12`, `ehcache:mercury-hgdb-3.0-3.10.8`, `poi-server:mercury-hgdb-3.0-4.1.0.5`, `openldap:ubuntu-24.04` (kopia z Docker Hub). Katalog rejestru potwierdza te tagi.
+- **Nieprzetestowane**: charty Helm (brak `helm` lokalnie; `helm template` na k8s-master), publikacja prd.
+- **OpenLDAP (2026-12-17)**: obraz w dev i na Docker Hub był przestarzały (dev: z 2026-11-23, sprzed poprawki SIGTERM; Hub: z 2024-11-16; tag `ubuntu-24.04` nie zgadzał się z zawartością: Ubuntu 26.04). W `docker-openldap` (gałąź `hgdb-279`) przypięto bazę (`ARG UBUNTU_VERSION=26.04`) i opisano schemat tagu `<wersja slapd>-ubuntu-<wersja systemu>` (bez odniesień do Mercury). Zbudowano `scisoftware/openldap:2.6.13-ubuntu-26.04` (slapd 2.6.13, `docker stop` 1 s, kod 0, w logu `SIGTERM: zamykam slapd...`) i wysłano do dev. Referencje w `mercury-docker` (kompozycje, charty, README, `openldap-dev-start.sh`) zmienione na nowy tag; `build-and-push-images.sh` buduje obraz z `OPENLDAP_DIR` (domyślnie `../docker-openldap`, opcja `--only openldap`). Wysyłka na Docker Hub nie powiodła się: logowanie odrzucone (`PRD_DOCKER_USER`/`PRD_DOCKER_PASSWORD` w `registry_credentials.txt` wyglądają na wartości przykładowe); do powtórzenia: `build-and-push-images.sh --env prd --all --only openldap --no-build`.
+

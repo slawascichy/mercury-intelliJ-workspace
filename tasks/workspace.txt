@@ -4,25 +4,25 @@
 - sccommon: 2.0.0.5 zrobione
 - ccrto-openapi: 2.0.0.1 zrobione
 - poi-toolkit: 4.1.0.11 zrobione, zip w mercyry-docker
-- mercury-lib: wydanie 3.0.4.41 zrobione
-- mercury: snapshoty zainstalowane (3.0.4-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
-- mercury: wydanie lokalne 3.0.4.90.2 zrobione
-- hgdb-client-open: wydanie lokalne 3.4.35.75.1 zrobione
-- mercury-cmd: wydanie lokalne 3.1.4.70 zrobione
+- mercury-lib: wydanie 3.0.5.1 zrobione
+- mercury: snapshoty zainstalowane (3.0.5-SNAPSHOT) (`mvn clean install -Dmaven.test.skip`)
+- mercury: wydanie lokalne 3.0.5.1 zrobione
+- hgdb-client-open: wydanie lokalne 3.5.1.1.1 zrobione
+- mercury-cmd: wydanie lokalne 3.1.5.1 zrobione
 - zmiany dla powyższych modułów zatwierdzone
 Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 + PR + merge i usunięcie gałęzi
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="3.0.4.90.2"
+export TAG_VERSION="2.6.13-ubuntu-26.04"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
 ```
 
 ```bash
-export BRANCH_VERSION=hgdb-278
+export BRANCH_VERSION=hgdb-279
 git push origin ${BRANCH_VERSION}
 ```
 
