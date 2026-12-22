@@ -1,7 +1,7 @@
 # Propozycja zmian w dokumentacji (docusaurus-hgdb) po wydaniu 3.0.5.1
 
 Stan: 2026-12-22. Przeszukane: `docs/` (en) i `i18n/pl/docusaurus-plugin-content-docs/current/` (pl), bez `docs/.history`.
-**Nic nie zostało zmienione w repozytorium docusaurusa.** Zmiany robię po Twojej akceptacji (osobno en i pl, ten sam zakres).
+**Wykonane 2026-12-22 (gałąź `hgdb-279` w docusaurusie, niezatwierdzone): zob. TASK.md, sekcja „Dokumentacja docusaurus”. Korekta tej propozycji: Annex 1 „Third Party Software” istnieje (wtyczka `tech`: `tech/003_Licenses/`), a licencja Terracotty jest w nim podana; punkt 2b i pytanie o Terracottę były oparte na niepełnym przeszukaniu (pominąłem katalog `tech/`).** Pierwotnie: **Nic nie zostało zmienione w repozytorium docusaurusa.** Zmiany robię po Twojej akceptacji (osobno en i pl, ten sam zakres).
 
 ## 1. Co jest nieaktualne
 
