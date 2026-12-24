@@ -15,7 +15,7 @@ Przebuduj obrazy z nowymi build'ami i je wypchnij do nexus
 
 * Obsługa Git
 ```bash
-export TAG_VERSION="2.6.13-ubuntu-26.04"
+export TAG_VERSION="3.0.5.1"
 git tag -a ${TAG_VERSION} -m "Wersja ${TAG_VERSION}"
 git push origin
 git push origin ${TAG_VERSION}
